@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="bg"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Къща Храбрино</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+:root{--bg:#f2f5f8;--surface:#fff;--ink:#15202b;--muted:#566676;--line:#d3dbe3;--accent:#1d5f8d}
+@media (prefers-color-scheme:dark){:root{--bg:#0f151b;--surface:#172029;--ink:#e7edf2;--muted:#95a5b4;--line:#2a3641;--accent:#74b4e0;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,"Segoe UI",sans-serif;padding:0 max(16px,env(safe-area-inset-right,0px)) 3rem max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+header{padding:3rem 0 1.4rem;border-bottom:2px solid var(--ink)}
+.eyebrow{font:500 12px "IBM Plex Sans Condensed",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font:600 clamp(2rem,5vw,3.2rem)/1.1 "IBM Plex Sans Condensed",system-ui,sans-serif;margin:.4rem 0 .6rem;text-wrap:balance}
+header p{margin:0;max-width:60ch;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1.4rem;margin-top:2rem}
+.card{display:block;background:var(--surface);border:1px solid var(--line);color:inherit;text-decoration:none;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 28px #0003}
+.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#8896a4}
+.cb{padding:1rem 1.2rem 1.3rem}
+.cb h2{font:600 1.6rem "IBM Plex Sans Condensed",system-ui,sans-serif;margin:0 0 .3rem}
+.cb p{margin:0 0 .8rem;color:var(--muted)}
+.go{font-weight:600;color:var(--accent)}
+footer{margin-top:2.5rem;color:var(--muted);font-size:.85rem}
+</style></head>
+<body><div class="wrap">
+<header>
+  <div class="eyebrow">Архитектурен модел · 3D · 360° · планове</div>
+  <h1>Къща, с. Храбрино</h1>
+  <p>Два варианта на разпределение и терен. Във всеки: интерактивен 3D модел, 360° обиколки, рендери и оригиналните планове.</p>
+</header>
+<div class="grid">
+  <a class="card" href="variant-b/index.html">
+    <img src="variant-b/img/aerial2.jpg" alt="Вариант Б" loading="lazy">
+    <div class="cb"><h2>Вариант Б</h2><p>Къща със склад, УПИ с лек наклон към улицата. Подпорни стени, втора къща в северния край, две Tesla.</p><span class="go">Отвори &rarr;</span></div>
+  </a>
+  <a class="card" href="variant-v/index.html">
+    <img src="variant-v/img/aerial2.jpg" alt="Вариант В" loading="lazy">
+    <div class="cb"><h2>Вариант В</h2><p>Геодезия и архитектура по проект В: предложен терен, рампа към улицата, подпорни стени, втора къща.</p><span class="go">Отвори &rarr;</span></div>
+  </a>
+</div>
+<footer>Моделът е илюстративен и не заменя работния проект.</footer>
+</div></body></html>
