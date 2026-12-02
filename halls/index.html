@@ -1,0 +1,645 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Халета 3D визуализация</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: slim header, controls grouped as labelled segmented rows, one big 3D stage that shows either three fixed angles side by side or one free-orbit view. */
+:root{
+  --bg:#eceff1; --panel:#f8f9fa; --fg:#1c2126; --muted:#5d6770; --line:#d3d9de;
+  --accent:#7a4a2b; --accent-fg:#ffffff; --scene:#dce6ee; --tag-bg:rgba(255,255,255,.82);
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-head:"Space Grotesk","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181c; --panel:#1b2127; --fg:#e8ecef; --muted:#98a3ad; --line:#2c353d;
+    --accent:#d29a6c; --accent-fg:#1b1208; --scene:#222b33; --tag-bg:rgba(20,24,28,.72); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181c; --panel:#1b2127; --fg:#e8ecef; --muted:#98a3ad; --line:#2c353d;
+  --accent:#d29a6c; --accent-fg:#1b1208; --scene:#222b33; --tag-bg:rgba(20,24,28,.72); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 var(--font-body);
+  padding-block:20px 32px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{margin:0;font:600 1.5rem/1.2 var(--font-head);letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--muted);min-width:0}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.grp[hidden]{display:none}
+.grp{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.grp>span.lbl{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.presets button{
+  font:500 13px/1 var(--font-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);
+  border-radius:8px;padding:8px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+}
+.seg button:hover,.presets button:hover{border-color:var(--accent)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dot{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,.35);flex:none}
+.sliders{display:flex;flex-direction:column;gap:6px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;font-size:13px}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:0}
+.sl output{font-variant-numeric:tabular-nums;color:var(--muted)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.presets[hidden]{display:none}
+.stage{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--scene);width:100%}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.tag{position:absolute;padding:4px 9px;font-size:12px;font-weight:500;border-radius:6px;background:var(--tag-bg);color:var(--fg);pointer-events:none}
+.sep{position:absolute;background:var(--line);pointer-events:none}
+.msg{padding:40px 20px;text-align:center;color:var(--muted)}
+.note{margin:0;color:var(--muted);font-size:13px;max-width:92ch}
+.note b{color:var(--fg);font-weight:600}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Хале 10×10 м и хале 8×12 м</h1>
+    <p>Ламарина на покрива, ламперия цвят орех, врата 3,6 м широка</p>
+  </header>
+  <section class="controls" id="controls" aria-label="Варианти"></section>
+  <section class="stage" id="stage"><canvas id="gl"></canvas><div id="overlay"></div></section>
+  <p class="note" id="note"></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var stage=$('#stage'), canvas=$('#gl'), overlay=$('#overlay'), controlsEl=$('#controls');
+
+/* ---------- state & option definitions ---------- */
+var state={view:'three',eaves:0,windows:false,sidewin:false,door:'front',plinth:true,roof:'black',ridge:5.8,slope:27,rtype:'gable',gdir:'z',mdir:'pz'};
+var GROUPS=[
+  {key:'view',label:'Изглед',opts:[['three','Три ъгъла'],['free','Свободно въртене']]},
+  {key:'rtype',label:'Покрив',opts:[['gable','Двускатен'],['mono','Едноскатен']]},
+  {key:'gdir',label:'Посока на билото',show:'gable',opts:[['z','Към вратата (по дължина)'],['x','Напречно на вратата']]},
+  {key:'mdir',label:'Скатът се спуска към',show:'mono',opts:[['pz','Вратата (отпред)'],['nz','Задната стена'],['nx','Лява страна'],['px','Дясна страна']]},
+  {key:'eaves',label:'Странични стрехи',opts:[[0,'Без стрехи'],[1,'Стрехи 1 м']]},
+  {key:'door',label:'Положение на вратата',opts:[['front','На челната фасада'],['side','Отстрани, на север']]},
+  {key:'windows',label:'Около вратата',opts:[[false,'Без прозорци'],[true,'С прозорци']]},
+  {key:'sidewin',label:'Високи прозорци',opts:[[false,'Без прозорци'],[true,'С прозорци']]},
+  {key:'plinth',label:'Долна част',opts:[[true,'Каменен цокъл 1 м'],[false,'Ламперия до земята']]},
+  {key:'roof',label:'Цвят на покрива',opts:[['black','Черен','#26292c'],['orange','Оранжево-кафяв','#a95a28'],['tile','Като керемиди','#9c4630']]}
+];
+var VIEW_SETS={
+  front:[
+    {name:'Отпред вляво',dir:[-0.66,0.26,0.70],R:12.7},
+    {name:'Челен изглед',dir:[0,0.17,1],R:13.1},
+    {name:'Птичи поглед',dir:[0.62,0.74,-0.55],R:13.6}],
+  side:[
+    {name:'От запад',dir:[-1,0.24,0.38],R:12.2},
+    {name:'От изток',dir:[1,0.24,0.38],R:12.2},
+    {name:'Птичи поглед от север',dir:[0.1,0.8,-0.62],R:13.6}]
+};
+var VIEWS=VIEW_SETS.front.slice();
+var TARGET=new THREE.Vector3(0,2.2,0);
+var fmt=function(n){return String(n).replace('.',',')};
+
+/* ---------- renderer ---------- */
+var renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+}catch(err){
+  stage.innerHTML='<div class="msg">Тази страница изисква WebGL, а браузърът ви не го предоставя.</div>';
+  return;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+var MAXA=renderer.capabilities.getMaxAnisotropy();
+
+var scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0xdce6ee,90,330);
+
+/* ---------- procedural textures ---------- */
+function cv(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function rnd(seed){var s=seed%2147483647;if(s<=0)s+=2147483646;return function(){return((s=s*16807%2147483647)-1)/2147483646}}
+function hexRgb(h){var n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
+function shade2(h,f){var c=hexRgb(h);return'rgb('+(Math.min(255,c[0]*f)|0)+','+(Math.min(255,c[1]*f)|0)+','+(Math.min(255,c[2]*f)|0)+')'}
+function ct(c,srgb){
+  var t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=MAXA;
+  if(srgb)t.encoding=THREE.sRGBEncoding;
+  return t;
+}
+
+/* walnut tongue-and-groove boards laid horizontally: texture is 4 m along the board, 1 m across (8 boards) */
+function woodCanvas(){
+  var c=cv(2048,512),g=c.getContext('2d'),r=rnd(11),i,k,q,x;
+  for(i=0;i<8;i++){
+    var y=i*64,f=0.8+r()*0.4;
+    g.fillStyle='rgb('+(82*f|0)+','+(56*f|0)+','+(41*f|0)+')';g.fillRect(0,y,2048,64);
+    for(k=0;k<80;k++){
+      var gy=y+3+r()*58,a=0.05+r()*0.1;
+      g.strokeStyle=r()<0.55?'rgba(28,15,8,'+a+')':'rgba(170,118,76,'+(a*0.8)+')';
+      g.lineWidth=0.5+r()*1.8;g.beginPath();g.moveTo(0,gy);
+      for(x=0;x<2048;){x+=30+r()*90;g.lineTo(Math.min(x,2048),gy+(r()-0.5)*3)}
+      g.stroke();
+    }
+    if(r()<0.6){
+      var kx=100+r()*1800,ky=y+18+r()*28;g.strokeStyle='rgba(25,12,6,0.35)';g.lineWidth=1.2;
+      for(q=1;q<5;q++){g.beginPath();g.ellipse(kx,ky,9*q,3*q,0,0,6.283);g.stroke()}
+    }
+    g.fillStyle='rgba(10,5,2,0.9)';g.fillRect(0,y,2048,3);
+    g.fillStyle='rgba(255,225,190,0.12)';g.fillRect(0,y+3,2048,2);
+  }
+  return c;
+}
+
+/* large rectangular ashlar blocks in three courses, texture is 8 m wide and 1 m tall */
+function stoneCanvas(){
+  var c=cv(2048,256),g=c.getContext('2d'),r=rnd(5);
+  g.fillStyle='#5f5c57';g.fillRect(0,0,2048,256);
+  var pal=['#8e8a82','#7c7a74','#9b968b','#716f6b','#a6a091','#86827a','#938d80'];
+  var rows=[0,85,171,256];
+  function block(px,y,w,h,col){
+    var m=3,x=px+m/2,yy=y+m/2,ww=w-m,hh=h-m,gr=g.createLinearGradient(0,yy,0,yy+hh);
+    gr.addColorStop(0,shade2(col,1.12));gr.addColorStop(1,shade2(col,0.88));
+    g.fillStyle=gr;g.fillRect(x,yy,ww,hh);
+    for(var s=0;s<70;s++){
+      g.fillStyle='rgba('+(r()<0.5?'0,0,0':'255,255,255')+','+(0.04+r()*0.08)+')';
+      g.fillRect(x+r()*ww,yy+r()*hh,1+r()*3,1+r()*2);
+    }
+    g.fillStyle='rgba(255,255,255,0.14)';g.fillRect(x,yy,ww,2);
+    g.fillStyle='rgba(0,0,0,0.2)';g.fillRect(x,yy+hh-3,ww,3);
+  }
+  for(var ri=0;ri<3;ri++){
+    var y0=rows[ri],h=rows[ri+1]-y0,lens=[],sum=0;
+    while(sum<2048){var l=150+r()*130;if(2048-sum-l<150)l=2048-sum;lens.push(l);sum+=l}
+    var x=0,shift=r()*400;
+    for(var li=0;li<lens.length;li++){
+      var col=pal[r()*pal.length|0],p=(x+shift)%2048;
+      block(p,y0,lens[li],h,col);block(p-2048,y0,lens[li],h,col);
+      x+=lens[li];
+    }
+  }
+  return c;
+}
+
+/* trapezoidal sheet: ribs run along the slope (canvas x), period 0.25 m across (canvas y) */
+function sheetCanvases(hex){
+  var c=cv(512,512),g=c.getContext('2d'),b=cv(512,512),bg=b.getContext('2d'),r=rnd(3),p,i;
+  function grad(ctx,y,h,c0,c1){var gr=ctx.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,c0);gr.addColorStop(1,c1);ctx.fillStyle=gr;ctx.fillRect(0,y,512,h)}
+  for(p=0;p<4;p++){
+    var y=p*128;
+    grad(g,y,14,shade2(hex,0.6),shade2(hex,0.92));
+    g.fillStyle=shade2(hex,0.92);g.fillRect(0,y+14,512,38);
+    grad(g,y+52,16,shade2(hex,0.92),shade2(hex,1.25));
+    g.fillStyle=shade2(hex,1.25);g.fillRect(0,y+68,512,32);
+    grad(g,y+100,16,shade2(hex,1.25),shade2(hex,0.6));
+    g.fillStyle=shade2(hex,0.6);g.fillRect(0,y+116,512,12);
+    grad(bg,y,14,'#303030','#303030');
+    bg.fillStyle='#303030';bg.fillRect(0,y,512,52);
+    grad(bg,y+52,16,'#303030','#e4e4e4');
+    bg.fillStyle='#e4e4e4';bg.fillRect(0,y+68,512,32);
+    grad(bg,y+100,16,'#e4e4e4','#303030');
+    bg.fillStyle='#303030';bg.fillRect(0,y+116,512,12);
+  }
+  for(i=0;i<60;i++){g.fillStyle='rgba(255,255,255,'+(0.015+r()*0.03)+')';g.fillRect(r()*512,r()*512,20+r()*90,1)}
+  return[c,b];
+}
+
+/* metal tile: 3 steps of 0.33 m along the slope (canvas x), 3 tiles across (canvas y) */
+function tileCanvases(hex){
+  var c=cv(512,512),g=c.getContext('2d'),b=cv(512,512),bg=b.getContext('2d'),r=rnd(9),S=512/3,i,j,gr;
+  g.fillStyle=shade2(hex,0.4);g.fillRect(0,0,512,512);bg.fillStyle='#202020';bg.fillRect(0,0,512,512);
+  for(i=0;i<3;i++)for(j=0;j<3;j++){
+    var x=i*S,y=j*S,f=0.94+r()*0.12;
+    gr=g.createLinearGradient(x,0,x+S,0);
+    gr.addColorStop(0,shade2(hex,1.18*f));gr.addColorStop(0.7,shade2(hex,0.98*f));gr.addColorStop(1,shade2(hex,0.62*f));
+    g.fillStyle=gr;g.fillRect(x,y,S,S);
+    gr=g.createLinearGradient(0,y,0,y+S);
+    gr.addColorStop(0,'rgba(0,0,0,0.38)');gr.addColorStop(0.14,'rgba(0,0,0,0)');gr.addColorStop(0.86,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,0.38)');
+    g.fillStyle=gr;g.fillRect(x,y,S,S);
+    g.fillStyle='rgba(0,0,0,0.45)';g.fillRect(x+S-12,y,12,S);
+    g.fillStyle='rgba(255,255,255,0.14)';g.fillRect(x,y,3,S);
+    gr=bg.createLinearGradient(x,0,x+S,0);gr.addColorStop(0,'#d8d8d8');gr.addColorStop(0.8,'#c0c0c0');gr.addColorStop(1,'#202020');
+    bg.fillStyle=gr;bg.fillRect(x,y,S,S);
+    gr=bg.createLinearGradient(0,y,0,y+S);
+    gr.addColorStop(0,'rgba(0,0,0,0.7)');gr.addColorStop(0.16,'rgba(0,0,0,0)');gr.addColorStop(0.84,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,0.7)');
+    bg.fillStyle=gr;bg.fillRect(x,y,S,S);
+  }
+  return[c,b];
+}
+
+function doorCanvas(){
+  var c=cv(512,410),g=c.getContext('2d'),i;
+  g.fillStyle='#3b4046';g.fillRect(0,0,512,410);
+  for(i=0;i<4;i++){
+    var y=i*102.5;
+    g.fillStyle='rgba(255,255,255,0.06)';g.fillRect(8,y+8,496,86);
+    g.fillStyle='rgba(0,0,0,0.55)';g.fillRect(0,y,512,3);
+    g.fillStyle='rgba(255,255,255,0.14)';g.fillRect(0,y+3,512,1.5);
+  }
+  g.strokeStyle='rgba(0,0,0,0.25)';g.lineWidth=1;
+  for(i=0;i<512;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i,410);g.stroke()}
+  return c;
+}
+
+function noiseCanvas(base,amp,size,seed){
+  var c=cv(size,size),g=c.getContext('2d'),r=rnd(seed),b=hexRgb(base);
+  g.fillStyle=base;g.fillRect(0,0,size,size);
+  for(var i=0;i<size*size/14;i++){
+    var v=(r()-0.5)*amp;
+    g.fillStyle='rgba('+(v>0?'255,255,255':'0,0,0')+','+Math.abs(v)/255+')';
+    g.fillRect(r()*size,r()*size,1+r()*2,1+r()*2);
+  }
+  return c;
+}
+
+var woodTex=ct(woodCanvas(),true);
+var stoneTex=ct(stoneCanvas(),true);
+var doorTex=ct(doorCanvas(),true);
+var ROOFS={
+  black:{hex:'#26292c',type:'sheet',bump:0.8,rough:0.5},
+  orange:{hex:'#a95a28',type:'sheet',bump:0.8,rough:0.52},
+  tile:{hex:'#9c4630',type:'tile',bump:2.4,rough:0.62}
+};
+var roofCache={};
+function roofTex(key){
+  if(!roofCache[key]){
+    var d=ROOFS[key],cs=d.type==='tile'?tileCanvases(d.hex):sheetCanvases(d.hex);
+    roofCache[key]={map:ct(cs[0],true),bump:ct(cs[1],false)};
+  }
+  return roofCache[key];
+}
+
+/* ---------- scene helpers ---------- */
+var tracked=[];
+function track(o){tracked.push(o);return o}
+function repeatTex(base,rx,ry){var t=base.clone();t.repeat.set(rx,ry);t.needsUpdate=true;return track(t)}
+function claddingMat(rx,ry){
+  var t=repeatTex(woodTex,rx,ry);
+  return track(new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:1.0,roughness:0.78,metalness:0}));
+}
+function stoneMat(rx){
+  var t=repeatTex(stoneTex,rx,1);
+  return track(new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:2.2,roughness:0.92,metalness:0}));
+}
+function roofMat(len,wid){
+  var d=ROOFS[state.roof],rt=roofTex(state.roof);
+  var m=repeatTex(rt.map,len,wid),b=repeatTex(rt.bump,len,wid);
+  return track(new THREE.MeshStandardMaterial({map:m,bumpMap:b,bumpScale:d.bump,roughness:d.rough,metalness:0.12}));
+}
+function box(w,h,d,mat,x,y,z){
+  var geo=track(new THREE.BoxGeometry(w,h,d)),m=new THREE.Mesh(geo,mat);
+  m.position.set(x,y,z);return m;
+}
+var frameMat=new THREE.MeshStandardMaterial({color:0x2b3035,roughness:0.6});
+var glassMat=new THREE.MeshPhongMaterial({color:0x27415a,specular:0xaec4d6,shininess:90,transparent:true,opacity:0.9});
+var doorMat=new THREE.MeshStandardMaterial({map:doorTex,roughness:0.55,metalness:0.1});
+
+function addWindow(g,x0,w,y0,h,zf,mull){
+  var cx=x0+w/2,cy=y0+h/2,b=0.07,d=0.1,i;
+  var glass=new THREE.Mesh(track(new THREE.PlaneGeometry(w,h)),glassMat);
+  glass.position.set(cx,cy,zf+0.02);g.add(glass);
+  g.add(box(w+b,b,d,frameMat,cx,y0,zf+0.05));
+  g.add(box(w+b,b,d,frameMat,cx,y0+h,zf+0.05));
+  g.add(box(b,h,d,frameMat,x0,cy,zf+0.05));
+  g.add(box(b,h,d,frameMat,x0+w,cy,zf+0.05));
+  for(i=1;i<=mull.v;i++)g.add(box(0.045,h,0.08,frameMat,x0+w*i/(mull.v+1),cy,zf+0.05));
+  for(i=1;i<=mull.h;i++)g.add(box(w,0.045,0.08,frameMat,cx,y0+h*i/(mull.h+1),zf+0.05));
+}
+
+function buildHall(W,L,o){
+  var g=new THREE.Group(),t=0.14,Hw=o.wall,tn=Math.tan(o.pitch*Math.PI/180),th=Math.atan(tn);
+  var e=o.eaves,go=e>0?0.4:0.12,zf=L/2,mono=o.type==='mono',dir=o.dir;
+  /* roof underside height above any plan point (x across, z along the door axis) */
+  var span,Hf;
+  if(!mono){
+    if(dir==='x'){span=L/2;Hf=function(x,z){return Hw+(L/2-Math.abs(z))*tn}}
+    else{span=W/2;Hf=function(x,z){return Hw+(W/2-Math.abs(x))*tn}}
+  }else{
+    var dx=dir==='px'?1:dir==='nx'?-1:0,dz=dir==='pz'?1:dir==='nz'?-1:0,ext=dx?W:L;
+    span=ext;Hf=function(x,z){return Hw+(ext/2-(x*dx+z*dz))*tn};
+  }
+  var Hr=Hw+span*tn;
+  /* walls: extruded profiles whose top follows the roof */
+  var gm=claddingMat(0.25,1);
+  function wallMesh(len,f){
+    var sh=new THREE.Shape(),a=-len/2,b=len/2,mid=(f(a)+f(b))/2;
+    sh.moveTo(a,0);sh.lineTo(b,0);sh.lineTo(b,f(b));
+    if(Math.abs(f(0)-mid)>1e-6)sh.lineTo(0,f(0));
+    sh.lineTo(a,f(a));sh.closePath();
+    return new THREE.Mesh(track(new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false})),[gm,gm]);
+  }
+  var fr=wallMesh(W,function(x){return Hf(x,zf)});fr.position.z=zf-t;g.add(fr);
+  var bk=wallMesh(W,function(x){return Hf(x,-zf)});bk.position.z=-zf;g.add(bk);
+  var ls=L-2*t;
+  var rw=wallMesh(ls,function(s2){return Hf(W/2,-s2)});rw.rotation.y=Math.PI/2;rw.position.x=W/2-t;g.add(rw);
+  var lw=wallMesh(ls,function(s2){return Hf(-W/2,s2)});lw.rotation.y=-Math.PI/2;lw.position.x=-W/2+t;g.add(lw);
+  /* the four walls in their own frames: local +z points out of the wall, local x runs along it */
+  var dw=3.6,F=o.door!=='side',ds=o.dside||1;
+  var WALLS={
+    front:{rot:0,dist:zf,len:W,hmin:Math.min(Hf(-W/2,zf),Hf(W/2,zf))},
+    back:{rot:Math.PI,dist:zf,len:W,hmin:Math.min(Hf(-W/2,-zf),Hf(W/2,-zf))},
+    right:{rot:Math.PI/2,dist:W/2,len:L,hmin:Math.min(Hf(W/2,-L/2),Hf(W/2,L/2))},
+    left:{rot:-Math.PI/2,dist:W/2,len:L,hmin:Math.min(Hf(-W/2,-L/2),Hf(-W/2,L/2))}
+  };
+  var dname=F?'front':(ds>0?'right':'left'),dwl=WALLS[dname];
+  var xc=F?0:ds*(L/2-0.5-dw/2);              /* door centre along its wall; side door sits at the north (-z) end */
+  function wallH(xl){                          /* wall top height at local x of the door wall */
+    if(F)return Hf(xl,zf);
+    return Hf(ds*W/2,ds>0?-xl:xl);
+  }
+  var fLow=1e9,q;
+  for(q=0;q<=4;q++)fLow=Math.min(fLow,wallH(xc-dw/2+dw*q/4));
+  var dh=Math.min(3.2,fLow-0.3);
+  /* stone plinth, interrupted by the door */
+  if(o.plinth){
+    ['front','back','right','left'].forEach(function(nm){
+      var w=WALLS[nm],gp=new THREE.Group(),isFB=(nm==='front'||nm==='back'),len=isFB?W:L+0.1,D=isFB?t+0.104:t+0.1;
+      gp.rotation.y=w.rot;g.add(gp);
+      var segs=nm===dname?[[-len/2,xc-dw/2],[xc+dw/2,len/2]]:[[-len/2,len/2]];
+      segs.forEach(function(sg){
+        var wd=sg[1]-sg[0];if(wd<0.05)return;
+        gp.add(box(wd,1,D,stoneMat(wd/8),(sg[0]+sg[1])/2,0.5,w.dist-t/2));
+      });
+    });
+  }
+  /* door 3.6 m wide, up to 3.2 m high, with windows beside it */
+  var dg=new THREE.Group();dg.rotation.y=dwl.rot;g.add(dg);
+  var door=new THREE.Mesh(track(new THREE.PlaneGeometry(dw,dh)),doorMat);
+  door.position.set(xc,dh/2,dwl.dist+0.03);dg.add(door);
+  dg.add(box(dw+0.3,0.18,0.12,frameMat,xc,dh+0.09,dwl.dist+0.06));
+  dg.add(box(0.15,dh+0.18,0.12,frameMat,xc-(dw/2+0.075),(dh+0.18)/2,dwl.dist+0.06));
+  dg.add(box(0.15,dh+0.18,0.12,frameMat,xc+(dw/2+0.075),(dh+0.18)/2,dwl.dist+0.06));
+  if(o.windows){
+    var k,sg2,x0,off,lim;
+    for(k=0;k<8;k++)for(sg2=-1;sg2<=1;sg2+=2){
+      off=dw/2+0.5+k*1.1;
+      x0=sg2>0?xc+off:xc-off-0.8;
+      if(x0<-(dwl.len/2-0.5)||x0+0.8>dwl.len/2-0.5)continue;
+      lim=Math.min(3.2,Math.min(wallH(x0),wallH(x0+0.8))-0.3);
+      var wh0=Math.max(0.5,Math.min(2.0,lim-1.2));
+      addWindow(dg,x0,0.8,1.2,wh0,dwl.dist,{v:0,h:wh0>1.4?2:1});
+    }
+  }
+  /* high windows on the walls without the door */
+  if(o.sidewin){
+    ['front','back','right','left'].forEach(function(nm){
+      if(nm===dname)return;
+      var w=WALLS[nm],n=Math.max(1,Math.floor((w.len-1.5)/2.8)),j,ww=1.4,sp=2.8;
+      var wy=Math.max(1.2,w.hmin-1.5),wh=Math.max(0.5,Math.min(1.0,w.hmin-0.25-wy));
+      var gs=new THREE.Group();gs.rotation.y=w.rot;g.add(gs);
+      for(j=0;j<n;j++)addWindow(gs,(j-(n-1)/2)*sp-ww/2,ww,wy,wh,w.dist,{v:1,h:0});
+    });
+  }
+  /* roof */
+  var tR=0.05,capMat=track(new THREE.MeshStandardMaterial({color:new THREE.Color(ROOFS[state.roof].hex).multiplyScalar(0.85),roughness:0.5,metalness:0.1}));
+  function gableRoof(Wd,Ld){
+    var rg=new THREE.Group(),Hd=Hw+(Wd/2)*tn;
+    var s=(Wd/2+e)/Math.cos(th),Lr=Ld+2*go,sWall=(Wd/2)/Math.cos(th),sOver=Math.max(0,s-sWall);
+    function slope(sign){
+      var grp=new THREE.Group();
+      grp.position.set(0,Hd,0);
+      if(sign>0){grp.rotation.z=-th}else{grp.scale.x=-1;grp.rotation.z=th}
+      grp.add(box(s,tR,Lr,roofMat(s,Lr),s/2,0,0));
+      if(sOver>0.01)grp.add(box(sOver,0.03,Lr,claddingMat(sOver/4,Lr),sWall+sOver/2,-(tR/2+0.02),0));
+      return grp;
+    }
+    rg.add(slope(1));rg.add(slope(-1));
+    var cap=box(0.17,0.17,Lr+0.02,capMat,0,Hd+0.03,0);cap.rotation.z=Math.PI/4;rg.add(cap);
+    return rg;
+  }
+  function monoRoof(S,C){
+    var rg=new THREE.Group(),grp=new THREE.Group();
+    var sM=(S+2*e)/Math.cos(th),Lr=C+2*go,a=e/Math.cos(th);
+    grp.position.set(-S/2-e,Hw+S*tn+e*tn,0);grp.rotation.z=-th;
+    grp.add(box(sM,tR,Lr,roofMat(sM,Lr),sM/2,0,0));
+    if(e>0.01){
+      grp.add(box(a,0.03,Lr,claddingMat(a/4,Lr),a/2,-(tR/2+0.02),0));
+      grp.add(box(a,0.03,Lr,claddingMat(a/4,Lr),sM-a/2,-(tR/2+0.02),0));
+    }
+    rg.add(grp);
+    return rg;
+  }
+  var roof;
+  if(!mono){
+    if(dir==='x'){roof=gableRoof(L,W);roof.rotation.y=Math.PI/2}
+    else roof=gableRoof(W,L);
+  }else{
+    if(dir==='px'||dir==='nx'){roof=monoRoof(W,L);roof.rotation.y=dir==='nx'?Math.PI:0}
+    else{roof=monoRoof(L,W);roof.rotation.y=dir==='pz'?-Math.PI/2:Math.PI/2}
+  }
+  g.add(roof);
+  g.traverse(function(m){if(m.isMesh&&m.material!==glassMat){m.castShadow=true;m.receiveShadow=true}});
+  g.userData={Hr:Hr};
+  return g;
+}
+
+/* ---------- static environment ---------- */
+var hemi=new THREE.HemisphereLight(0xeaf2ff,0x8b8a78,0.78);scene.add(hemi);
+var sun=new THREE.DirectionalLight(0xfff1dc,1.25);
+sun.position.set(-22,34,38);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+var sc=sun.shadow.camera;sc.left=-34;sc.right=34;sc.top=34;sc.bottom=-34;sc.near=1;sc.far=140;
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
+scene.add(sun);scene.add(sun.target);
+
+var grassT=ct(noiseCanvas('#7a8c62',60,256,21),true);grassT.repeat.set(140,140);
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.MeshStandardMaterial({map:grassT,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+var concT=ct(noiseCanvas('#b9b7b1',40,256,33),true);concT.repeat.set(9,8);
+var apron=new THREE.Mesh(new THREE.PlaneGeometry(30,26),new THREE.MeshStandardMaterial({map:concT,roughness:0.95}));
+apron.rotation.x=-Math.PI/2;apron.position.set(0,0.01,1);apron.receiveShadow=true;scene.add(apron);
+
+function labelPlane(text,x,z){
+  var c=cv(512,128),g=c.getContext('2d');
+  g.font='600 64px "Space Grotesk","Inter",sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='rgba(28,33,38,0.55)';g.fillText(text,256,66);
+  var t=new THREE.CanvasTexture(c);t.anisotropy=MAXA;t.encoding=THREE.sRGBEncoding;
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(4.4,1.1),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.position.set(x,0.03,z);return m;
+}
+scene.add(labelPlane('10 × 10 м',-5.5,8.6));
+scene.add(labelPlane('8 × 12 м',6.5,8.6));
+scene.add(labelPlane('↑ север',12.2,-8.6));
+
+/* a 1.75 m figure for scale */
+(function(){
+  var p=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:0x39424c,roughness:0.8}),sk=new THREE.MeshStandardMaterial({color:0xc9a58a,roughness:0.8});
+  var legs=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.09,0.85,10),m);legs.position.y=0.425;
+  var tor=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.62,0.24),new THREE.MeshStandardMaterial({color:0x8a3b2c,roughness:0.8}));tor.position.y=1.16;
+  var hd=new THREE.Mesh(new THREE.SphereGeometry(0.115,14,12),sk);hd.position.y=1.62;
+  [legs,tor,hd].forEach(function(x){x.castShadow=true;p.add(x)});
+  p.position.set(1,0,8.0);scene.add(p);
+})();
+
+/* ---------- build / rebuild ---------- */
+var halls=new THREE.Group();scene.add(halls);
+function clearHalls(){
+  while(halls.children.length)halls.remove(halls.children[0]);
+  tracked.forEach(function(o){if(o.dispose)o.dispose()});tracked=[];
+}
+function rebuild(){
+  clearHalls();
+  var tn=state.slope/100,o={eaves:state.eaves,windows:state.windows,sidewin:state.sidewin,door:state.door,plinth:state.plinth,type:state.rtype,dir:state.rtype==='mono'?state.mdir:state.gdir,wall:state.ridge-spanA()*tn,pitch:Math.atan(tn)*180/Math.PI};
+  var a=buildHall(10,10,Object.assign({},o,{dside:-1}));a.position.set(-5.5,0,1);halls.add(a);
+  var b=buildHall(8,12,Object.assign({},o,{dside:1}));b.position.set(6.5,0,0);halls.add(b);
+  needs=true;
+}
+
+/* ---------- cameras, layout, rendering ---------- */
+var needs=true,panels=[],cams=[0,1,2].map(function(){return new THREE.PerspectiveCamera(28,1,0.5,900)});
+var mainCam=new THREE.PerspectiveCamera(28,1,0.5,900);
+var controls=new THREE.OrbitControls(mainCam,canvas);
+controls.target.copy(TARGET);controls.enableDamping=true;controls.dampingFactor=0.09;
+controls.maxPolarAngle=Math.PI/2-0.02;controls.minDistance=8;controls.maxDistance=150;controls.enablePan=false;
+controls.addEventListener('change',function(){needs=true});
+var freePreset=0;
+
+function place(cam,v,aspect){
+  var vh=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(vh)*aspect),half=Math.min(vh,hh);
+  var d=v.R/Math.sin(half),dir=new THREE.Vector3(v.dir[0],v.dir[1],v.dir[2]).normalize();
+  cam.position.copy(TARGET).addScaledVector(dir,d);cam.lookAt(TARGET);
+}
+function sepDiv(x,y,w,h){var d=document.createElement('div');d.className='sep';d.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px';return d}
+function tagDiv(text,x,y){var d=document.createElement('div');d.className='tag';d.textContent=text;d.style.cssText='left:'+(x+10)+'px;top:'+(y+10)+'px';return d}
+
+function layout(){
+  var w=stage.clientWidth,h,i;
+  var stacked=w<760;
+  if(state.view==='three')h=stacked?Math.round(Math.min(w*0.66,440))*3:Math.round(Math.max(440,Math.min(w*0.44,640)));
+  else h=Math.round(Math.max(420,Math.min(w*0.58,720)));
+  stage.style.height=h+'px';
+  renderer.setSize(w,h,false);
+  overlay.innerHTML='';panels=[];
+  if(state.view==='three'){
+    for(i=0;i<3;i++){
+      var p=stacked?{x:0,y:i*h/3,w:w,h:h/3}:{x:i*w/3,y:0,w:w/3,h:h};
+      p.cam=cams[i];panels.push(p);
+      place(cams[i],VIEWS[i],p.w/p.h);
+      overlay.appendChild(tagDiv(VIEWS[i].name,p.x,p.y));
+      if(i>0)overlay.appendChild(stacked?sepDiv(0,p.y-0.5,w,1):sepDiv(p.x-0.5,0,1,h));
+    }
+  }else{
+    panels.push({x:0,y:0,w:w,h:h,cam:mainCam});
+    mainCam.aspect=w/h;mainCam.updateProjectionMatrix();
+  }
+  needs=true;
+}
+function applyPreset(i){
+  freePreset=i;
+  var p=panels[0];mainCam.aspect=p.w/p.h;mainCam.updateProjectionMatrix();
+  place(mainCam,VIEWS[i],p.w/p.h);controls.target.copy(TARGET);controls.update();needs=true;
+  Array.prototype.forEach.call(document.querySelectorAll('.presets button'),function(b,k){b.setAttribute('aria-pressed',String(k===i))});
+}
+function render(){
+  var bg=new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene').trim()||'#dce6ee');
+  scene.fog.color.copy(bg);renderer.setClearColor(bg,1);
+  renderer.setScissorTest(false);renderer.clear();renderer.setScissorTest(true);
+  var H=stage.clientHeight;
+  panels.forEach(function(p){
+    var yb=H-(p.y+p.h);
+    renderer.setViewport(p.x,yb,p.w,p.h);renderer.setScissor(p.x,yb,p.w,p.h);
+    p.cam.aspect=p.w/p.h;p.cam.updateProjectionMatrix();
+    renderer.render(scene,p.cam);
+  });
+}
+function tick(){
+  requestAnimationFrame(tick);
+  if(state.view==='free'&&controls.update())needs=true;
+  if(needs){needs=false;render()}
+}
+
+/* ---------- controls UI ---------- */
+function buildUI(){
+  GROUPS.forEach(function(gr){
+    var box=document.createElement('div');box.className='grp';
+    var lb=document.createElement('span');lb.className='lbl';lb.textContent=gr.label;box.appendChild(lb);
+    var seg=document.createElement('div');seg.className='seg';
+    gr.opts.forEach(function(op){
+      var b=document.createElement('button');b.type='button';
+      if(op[2]){var d=document.createElement('span');d.className='dot';d.style.background=op[2];b.appendChild(d)}
+      b.appendChild(document.createTextNode(op[1]));
+      b.addEventListener('click',function(){
+        state[gr.key]=op[0];
+        sync();
+        if(gr.key==='view'){layout();if(op[0]==='free')applyPreset(freePreset)}else{if(gr.key==='door'){layout();if(state.view==='free')applyPreset(freePreset)}rebuild()}
+      });
+      b._v=op[0];seg.appendChild(b);
+    });
+    box.appendChild(seg);box._key=gr.key;box._show=gr.show;controlsEl.appendChild(box);
+    if(gr.key==='view'){
+      var pr=document.createElement('div');pr.className='presets';pr.id='presets';pr.hidden=true;
+      VIEWS.forEach(function(v,i){
+        var b=document.createElement('button');b.type='button';b.textContent=v.name;b.setAttribute('aria-pressed',i===0?'true':'false');
+        b.addEventListener('click',function(){applyPreset(i)});pr.appendChild(b);
+      });
+      box.appendChild(pr);
+    }
+  });
+  var sb=document.createElement('div');sb.className='grp';
+  sb.innerHTML='<span class="lbl">Размери на сградите</span><div class="sliders">'
+    +'<label class="sl"><span id="l-ridge">Височина на билото 10×10</span><output id="o-ridge"></output><input type="range" id="r-ridge" min="3.6" max="9" step="0.1"></label>'
+    +'<label class="sl"><span>Наклон на покрива</span><output id="o-pitch"></output><input type="range" id="r-pitch" min="10" max="50" step="1"></label></div>';
+  controlsEl.appendChild(sb);
+  var pend=false;
+  function onSlide(){
+    state.ridge=parseFloat($('#r-ridge').value);state.slope=parseFloat($('#r-pitch').value);sync();
+    if(!pend){pend=true;requestAnimationFrame(function(){pend=false;rebuild()})}
+  }
+  $('#r-ridge').addEventListener('input',onSlide);$('#r-pitch').addEventListener('input',onSlide);
+}
+function spanA(){return state.rtype==='mono'?10:5}
+function topB(Hw,tn){
+  if(state.rtype==='mono')return Hw+((state.mdir==='px'||state.mdir==='nx')?8:12)*tn;
+  return Hw+(state.gdir==='x'?6:4)*tn;
+}
+function doorH(){var tn=state.slope/100,Hw=state.ridge-spanA()*tn,fl=Hw+((state.rtype==='mono'&&state.mdir==='nz')?10*tn:0);return Math.min(3.2,fl-0.3)}
+function minRidge(){return Math.max(3.6,Math.ceil((2.2+spanA()*state.slope/100)*10)/10)}
+function sync(){
+  VIEWS.splice(0,3,VIEW_SETS[state.door==='side'?'side':'front'][0],VIEW_SETS[state.door==='side'?'side':'front'][1],VIEW_SETS[state.door==='side'?'side':'front'][2]);
+  Array.prototype.forEach.call(document.querySelectorAll('#presets button'),function(b,i){b.textContent=VIEWS[i].name});
+  Array.prototype.forEach.call(controlsEl.querySelectorAll('.grp'),function(box){
+    if(!box._key)return;
+    if(box._show)box.hidden=box._show!==state.rtype;
+    Array.prototype.forEach.call(box.querySelectorAll('.seg button'),function(b){b.setAttribute('aria-pressed',String(b._v===state[box._key]))});
+  });
+  var p=$('#presets');if(p)p.hidden=state.view!=='free';
+  var mn=minRidge();if(state.ridge<mn)state.ridge=mn;
+  var rr=$('#r-ridge'),rp=$('#r-pitch');
+  if(rr){
+    rr.min=mn;rr.value=state.ridge;rp.value=state.slope;
+    $('#o-ridge').textContent=fmt(state.ridge.toFixed(1))+' м';
+    $('#o-pitch').textContent=state.slope+'% ('+fmt((Math.atan(state.slope/100)*180/Math.PI).toFixed(1))+'°)';
+  }
+  var lr=$('#l-ridge');if(lr)lr.textContent=state.rtype==='mono'?'Най-висока точка 10×10':'Височина на билото 10×10';
+  var tn=state.slope/100,Hw=state.ridge-spanA()*tn,ridgeB=topB(Hw,tn);
+  $('#note').innerHTML='<b>Приети размери:</b> стените са '+fmt(Hw.toFixed(2))+' м, '+(state.rtype==='mono'?'най-високата точка е ':'билото е ')+fmt(state.ridge.toFixed(2))+' м при 10×10 и '+fmt(ridgeB.toFixed(2))+' м при 8×12, наклонът е '+state.slope+'%. '
+    +''+(state.door==='side'?'Вратите са на външните дълги стени (на запад при 10×10, на изток при 8×12), изнесени към северния край; север е към задната страна на сцената':'Вратата е по средата на челната фасада')+' (ширина 3,60 м, височина '+fmt(doorH().toFixed(2))+' м'+(doorH()<3.2?', смалена, защото стената е ниска':'')+'). Ламперията е хоризонтална, цвят орех.'+(state.sidewin?' Страничните и задните прозорци са 1,4×1,0 м, поставени високо под стрехата.':'')+' Стрехите са по ръбовете, към които се спуска покривът; без стрехи покривът излиза с около 12 см.';
+}
+
+/* ---------- boot ---------- */
+buildUI();
+/*TESTHOOK*/
+sync();
+layout();
+rebuild();
+if(state.view==='free')applyPreset(freePreset);
+tick();
+if(window.ResizeObserver){new ResizeObserver(function(){layout();if(state.view==='free')needs=true}).observe(stage)}
+else window.addEventListener('resize',layout);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener&&window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){needs=true});
+new MutationObserver(function(){needs=true}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+})();
+</script>
+
+<a href="../index.html" style="position:fixed;top:max(10px,env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));z-index:50;font:600 13px system-ui,sans-serif;background:#15202bd9;color:#fff;padding:7px 12px;border-radius:999px;text-decoration:none;backdrop-filter:blur(6px)">&larr; Начало</a>
+</body></html>
