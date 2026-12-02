@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Гледка от верандата</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+:root{--bg:#f2f5f8;--surface:#fff;--ink:#15202b;--muted:#566676;--line:#d3dbe3;--accent:#1d5f8d;--shade:#e6ecf1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151b;--surface:#172029;--ink:#e7edf2;--muted:#95a5b4;--line:#2a3641;--accent:#74b4e0;--shade:#1d2832;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151b;--surface:#172029;--ink:#e7edf2;--muted:#95a5b4;--line:#2a3641;--accent:#74b4e0;--shade:#1d2832;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,"Segoe UI",sans-serif;padding:0 max(16px,env(safe-area-inset-right,0px)) 3rem max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+header{padding:2.2rem 0 1rem;border-bottom:2px solid var(--ink)}
+.eyebrow{font:500 12px "IBM Plex Sans Condensed",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font:600 clamp(1.8rem,4.4vw,2.8rem)/1.1 "IBM Plex Sans Condensed",system-ui,sans-serif;margin:.4rem 0 .6rem;text-wrap:balance}
+h2{font:600 1.4rem "IBM Plex Sans Condensed",system-ui,sans-serif;margin:2.2rem 0 .4rem;padding-top:1rem;border-top:1px solid var(--line)}
+p{max-width:72ch}.lead{color:var(--muted);max-width:66ch;margin:0}
+a{color:var(--accent)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:.9rem}
+.cmp{margin:0}.stage{position:relative;overflow:hidden;border:1px solid var(--line);background:var(--shade);aspect-ratio:16/9;user-select:none}
+.stage img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.stage .a{position:absolute;top:0;left:0;height:100%;overflow:hidden;border-right:2px solid #fff}
+.stage .a img{width:var(--w,100%);max-width:none}
+.knob{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0007;pointer-events:none}
+.cmp input{width:100%;margin:.35rem 0 0}.cmp figcaption{font-size:.84rem;color:var(--muted)}
+.note{background:var(--shade);border-left:3px solid var(--accent);padding:.7rem 1rem;color:var(--muted);font-size:.92rem;max-width:80ch}
+.full{width:100%;height:auto;display:block;border:1px solid var(--line)}
+ul{max-width:72ch}
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+.tabs button,.hud button{font:600 .85rem "IBM Plex Sans",system-ui,sans-serif;padding:.4rem .8rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vw{position:relative;border:1px solid var(--line);background:#222;aspect-ratio:16/9;max-height:80vh}
+.vw canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.hud{position:absolute;left:10px;bottom:10px;display:flex;gap:.5rem;align-items:center}.hud span{background:#15202bcc;color:#fff;font:600 .85rem system-ui,sans-serif;padding:.3rem .6rem;border-radius:99px}
+.hud button{background:#15202bcc;color:#fff;border:0;border-radius:99px}
+.msg[hidden]{display:none}.msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 1rem system-ui,sans-serif;pointer-events:none}
+</style>
+</head><body><div class="wrap"><header>
+<div class="eyebrow">Реална панорама · 3D модел</div><h1>Гледка от верандата</h1>
+<p class="lead">Истинска 360° панорама, снимана от центъра на имота на 1,5 м над земята, с поставена върху нея веранда и къща от модела. Плъзни, за да сравниш с реалната гледка.</p>
+<p><a href="../index.html">&larr; Начало</a></p></header>
+<h2>360° обиколка</h2>
+<p>Влачи с мишката или пръста, за да се въртиш, а колелото увеличава. Снимката е истинската панорама, а къщата и верандата са от модела. Изберете вариант:</p>
+<div class="tabs" id="tabs"></div>
+<div class="vw"><canvas id="vc"></canvas><div class="hud"><span id="az">315° СЗ</span><button id="auto" type="button">Автозавъртане</button></div><div class="msg" id="vm">Зарежда се…</div></div>
+<script>
+(function(){
+var TABS=[["V12","Вариант В · 12 м на юг"],["V0","Вариант В · сегашно място"],["B12","Вариант Б · 12 м на юг"],["B0","Вариант Б · сегашно място"],["real","Реална снимка"]];
+var cv=document.getElementById('vc'),vm=document.getElementById('vm'),azl=document.getElementById('az'),tabs=document.getElementById('tabs');
+var gl=cv.getContext('webgl',{antialias:false});
+if(!gl){vm.textContent='Този браузър не поддържа WebGL.';return;}
+function sh(t,s){var o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;}
+var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+var fs='precision highp float;uniform sampler2D t;uniform vec2 res;uniform float yaw,pitch,fov;void main(){vec2 q=(gl_FragCoord.xy-.5*res)/res.y;float f=.5/tan(fov*.5);vec3 d=normalize(vec3(q.x,q.y,f));float cp=cos(pitch),sp=sin(pitch);d=vec3(d.x,d.y*cp+d.z*sp,-d.y*sp+d.z*cp);float c=cos(yaw),s=sin(yaw);vec3 w=d.x*vec3(c,-s,0.)+d.z*vec3(s,c,0.)+vec3(0.,0.,d.y);float az=atan(w.x,w.y);float el=asin(clamp(w.z,-1.,1.));float u=fract(.25+az/6.2831853);float v=.5-el/3.14159265;gl_FragColor=texture2D(t,vec2(u,v));}';
+var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+var lp=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
+var U={res:gl.getUniformLocation(pr,'res'),yaw:gl.getUniformLocation(pr,'yaw'),pitch:gl.getUniformLocation(pr,'pitch'),fov:gl.getUniformLocation(pr,'fov')};
+var tex=gl.createTexture(),yaw=315*Math.PI/180,pitch=0,fov=85*Math.PI/180,auto=false,ready=false;
+var DIRS=['С','СИ','И','ЮИ','Ю','ЮЗ','З','СЗ'];
+function draw(){var dpr=Math.min(window.devicePixelRatio||1,2),w=cv.clientWidth*dpr,h=cv.clientHeight*dpr;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+ gl.viewport(0,0,cv.width,cv.height);if(ready){gl.uniform2f(U.res,cv.width,cv.height);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.fov,fov);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
+ var a=((yaw*180/Math.PI)%360+360)%360;azl.textContent=Math.round(a)+'° '+DIRS[Math.round(a/45)%8];}
+function load(k){ready=false;vm.hidden=false;vm.textContent='Зарежда се…';var im=new Image();im.onload=function(){gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ ready=true;vm.hidden=true;draw();};im.onerror=function(){vm.textContent='Липсва файл за този вариант.';};im.src='img/'+k+'_360.jpg';}
+TABS.forEach(function(t,i){var bt=document.createElement('button');bt.type='button';bt.textContent=t[1];bt.className=i?'':'on';bt.onclick=function(){[].forEach.call(tabs.children,function(x){x.className='';});bt.className='on';load(t[0]);};tabs.appendChild(bt);});
+var drag=null;cv.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY};auto=false;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',function(e){if(!drag)return;var k=fov/cv.clientHeight;yaw-=(e.clientX-drag.x)*k;pitch=Math.max(-1.45,Math.min(1.45,pitch+(e.clientY-drag.y)*k));drag={x:e.clientX,y:e.clientY};draw();});
+cv.addEventListener('pointerup',function(){drag=null;});
+cv.addEventListener('wheel',function(e){e.preventDefault();fov=Math.max(.35,Math.min(1.9,fov*(e.deltaY>0?1.08:.92)));draw();},{passive:false});
+document.getElementById('auto').onclick=function(){auto=!auto;};
+window.addEventListener('resize',draw);
+(function loop(){if(auto&&!drag){yaw+=.0035;draw();}requestAnimationFrame(loop);})();
+load('V12');
+})();
+</script>
+<p><a href="walk.html"><b>Нова разходка из имота: ходи пеша или се отдалечи, с веранда от север или от юг &rarr;</b></a></p>
+<h2>Как е подравнена</h2>
+<p>Панорамата няма компас. Посоката е зададена по твоето указание: оранжевата къща е точно на север. Проверка: от центъра на имота североизточният ъгъл на парцела пада в точката, където започва ниската стена, а стъпалото на високата подпорна стена е точно на изток. Жълтите линии са румбовете през 45°. Хълмовете отляво са на запад и северозапад, откъдето е гледката.</p>
+<img class="full" src="img/calib.jpg" alt="Панорамата с отбелязани посоки">
+<h2>Вариант В · 12 м на юг</h2><p>Северна ниша 8×5 м с покрив на 2,9 м, на запад от крилото. Погледът е от средата на нишата, седнал човек (1,5 м).</p><div class="grid3"><figure class="cmp" data-k="V12W"><div class="stage"><img class="b" src="img/before_W.jpg" alt="Реална панорама, На запад (270°)"><div class="a" style="width:50%"><img src="img/V12_W_after.jpg" alt="С модела, На запад (270°)"></div><i class="knob" style="left:50%"></i></div>
+<input type="range" min="0" max="100" value="50" aria-label="Плъзни за сравнение"><figcaption>На запад (270°) · вляво: с модела, вдясно: реалната панорама</figcaption></figure><figure class="cmp" data-k="V12NW"><div class="stage"><img class="b" src="img/before_NW.jpg" alt="Реална панорама, На северозапад (315°)"><div class="a" style="width:50%"><img src="img/V12_NW_after.jpg" alt="С модела, На северозапад (315°)"></div><i class="knob" style="left:50%"></i></div>
+<input type="range" min="0" max="100" value="50" aria-label="Плъзни за сравнение"><figcaption>На северозапад (315°) · вляво: с модела, вдясно: реалната панорама</figcaption></figure><figure class="cmp" data-k="V12N"><div class="stage"><img class="b" src="img/before_N.jpg" alt="Реална панорама, На север (0°)"><div class="a" style="width:50%"><img src="img/V12_N_after.jpg" alt="С модела, На север (0°)"></div><i class="knob" style="left:50%"></i></div>
+<input type="range" min="0" max="100" value="50" aria-label="Плъзни за сравнение"><figcaption>На север (0°) · вляво: с модела, вдясно: реалната панорама</figcaption></figure></div>
+<h2>Вариант В · сегашно място</h2><p>Същата ниша, но при къща на сегашното място: нишата е близо до улицата (на около 6 м от нея), затова пред нея няма двор.</p><div class="grid3"><figure class="cmp" data-k="V0W"><div class="stage"><img class="b" src="img/before_W.jpg" alt="Реална панорама, На запад (270°)"><div class="a" style="width:50%"><img src="img/V0_W_after.jpg" alt="С модела, На запад (270°)"></div><i class="knob" style="left:50%"></i></div>
+<input type="range" min="0" max="100" value="50" aria-label="Плъзни за сравнение"><figcaption>На запад (270°) · вляво: с модела, вдясно: реалната панорама</figcaption></figure><figure class="cmp" data-k="V0NW"><div class="stage"><img class="b" src="img/before_NW.jpg" alt="Реална панорама, На северозапад (315°)"><div class="a" style="width:50%"><img src="img/V0_NW_after.jpg" alt="С модела, На северозапад (315°)"></div><i class="knob" style="left:50%"></i></div>
+<input type="range" min="0" max="100" value="50" aria-label="Плъзни за сравнение"><figcaption>На северозапад (315°) · вляво: с модела, вдясно: реалната панорама</figcaption></figure><figure class="cmp" data-k="V0N"><div class="stage"><img class="b" src="img/before_N.jpg" alt="Реална панорама, На север (0°)"><div class="a" style="width:50%"><img src="img/V0_N_after.jpg" alt="С модела, На север (0°)"></div><i class="knob" style="left:50%"></i></div>
+<input type="range" min="0" max="100" value="50" aria-label="Плъзни за сравнение"><figcaption>На север (0°) · вляво: с модела, вдясно: реалната панорама</figcaption></figure></div>
+<h2>Какво се вижда</h2>
+<ul><li>Хребетът на хълмовете е на около 4–6° над хоризонта. Покривът на нишата започва от около 19° нагоре, затова хребетът остава изцяло под него.</li><li>Колоните са нарисувани като квадратни стълбове 15 см. Реалната конструкция може да е по-тънка.</li><li>Гледката на запад, северозапад и север е свободна. Храстите и дърветата, които се виждат отпред, са на самия имот и на съседните. Ако останат, ще закриват ниската част на гледката, а хребетът остава над тях.</li></ul>
+<div class="note">Ограничения: панорамата е с резолюция 2000×1000 и е снимана от един ъгъл. Далечните неща (хълмове, къщи на километри) са точни, а близките (храсти, дървета на 10–30 м) се виждат така, както от центъра на имота, не от верандата. Теренът пред къщата в модела е плосък и бял като сняг, без реалната неравност. Покривите и стените са опростени. Не е показана бъдещата къща на съседа, защото е на изток. Вариантите на Б не са рендирани.</div>
+<h2>Оригиналната панорама</h2><img class="full" src="img/pano.jpg" alt="Оригинална 360° панорама">
+</div>
+<script>
+(function(){document.querySelectorAll('.cmp').forEach(function(f){var st=f.querySelector('.stage'),a=f.querySelector('.a'),k=f.querySelector('.knob'),r=f.querySelector('input'),im=a.querySelector('img');
+function u(){var v=r.value;a.style.width=v+'%';k.style.left=v+'%';im.style.width=st.clientWidth+'px';}
+r.addEventListener('input',u);window.addEventListener('resize',u);u();});})();
+</script></body></html>

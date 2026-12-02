@@ -101,8 +101,6 @@ footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:v
   <p class="sub">Чертежите, по които е изграден моделът. Клик отваря плана; втори клик го увеличава за разглеждане на детайлите.</p>
   <p class="group">Вариант Б</p>
   <div class="grid big" id="pgridB"></div>
-  <p class="group">Вариант В</p>
-  <div class="grid big" id="pgridV"></div>
   <p class="note">Котите са отчетени от ръчна скица и подлежат на проверка от геодезист и конструктор.</p>
 </section>
 <footer>Моделът и визуализациите са идейни и служат за обсъждане.</footer>
@@ -127,7 +125,7 @@ const G=[["gif/house_B_360_ground.gif","На земята","камера на 1.
 G.forEach(([s,t,c])=>document.getElementById('ggrid').appendChild(card(s,t,c)));
 R.forEach(([k,t])=>document.getElementById('rgrid').appendChild(card('img/'+k+'.jpg',t)));
 PB.forEach(([s,t,c])=>document.getElementById('pgridB').appendChild(card(s,t,c)));
-PV.forEach(([s,t,c])=>document.getElementById('pgridV').appendChild(card(s,t,c)));
+
 const lb=document.getElementById('lb'),lbi=document.getElementById('lbi');
 function openLb(s,t){lbi.src=s;lbi.alt=t;document.getElementById('lbt').textContent=t;lb.classList.remove('zoomed');lb.classList.add('on')}
 function closeLb(){lb.classList.remove('on','zoomed')}
