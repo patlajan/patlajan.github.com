@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Халета 3D визуализация</title>
+<title>Склад 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,12 +59,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .msg{padding:40px 20px;text-align:center;color:var(--muted)}
 .note{margin:0;color:var(--muted);font-size:13px;max-width:92ch}
 .note b{color:var(--fg);font-weight:600}
+.dims{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dims label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.dims input{font:500 15px var(--font-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+.sl[hidden]{display:none}
 </style>
 
 <div class="wrap">
   <header>
-    <h1>Хале 10×10 м и хале 8×12 м</h1>
-    <p>Ламарина на покрива, ламперия цвят орех, врата 3,6 м широка</p>
+    <h1>Склад: параметричен 3D модел</h1>
+    <p>Свободни дължина и ширина, врата на коя да е стена, прозорци по ската на покрива</p>
   </header>
   <section class="controls" id="controls" aria-label="Варианти"></section>
   <section class="stage" id="stage"><canvas id="gl"></canvas><div id="overlay"></div></section>
@@ -80,30 +84,39 @@ var $=function(s){return document.querySelector(s)};
 var stage=$('#stage'), canvas=$('#gl'), overlay=$('#overlay'), controlsEl=$('#controls');
 
 /* ---------- state & option definitions ---------- */
-var state={view:'three',eaves:0,windows:false,sidewin:false,door:'front',plinth:true,roof:'black',ridge:5.8,slope:27,rtype:'gable',gdir:'z',mdir:'pz'};
+var state={view:'three',W:10,L:10,eaves:0,ridge:5.8,slope:27,rtype:'gable',gdir:'z',mdir:'pz',plinth:true,roof:'black',
+  dwall:'front',dpos:'center',dw:3.6,dh:3.2,winA:'trap',winB:'trap',gwin:'none',ww:1.2,sill:1.3,wh:1.5,gw:1.6};
+var WINSTYLES=[['none','Без'],['rect','Правоъгълни'],['trap','Трапец по ската'],['band','Лента под ската'],['slit','Тесни, високи'],['ribbon','Непрекъсната лента']];
 var GROUPS=[
   {key:'view',label:'Изглед',opts:[['three','Три ъгъла'],['free','Свободно въртене']]},
   {key:'rtype',label:'Покрив',opts:[['gable','Двускатен'],['mono','Едноскатен']]},
-  {key:'gdir',label:'Посока на билото',show:'gable',opts:[['z','Към вратата (по дължина)'],['x','Напречно на вратата']]},
-  {key:'mdir',label:'Скатът се спуска към',show:'mono',opts:[['pz','Вратата (отпред)'],['nz','Задната стена'],['nx','Лява страна'],['px','Дясна страна']]},
+  {key:'gdir',label:'Посока на билото',show:'gable',opts:[['z','По дължината (оста Д)'],['x','По ширината (оста Ш)']]},
+  {key:'mdir',label:'Скатът се спуска към',show:'mono',opts:[['pz','Предната стена'],['nz','Задната стена'],['nx','Лява стена'],['px','Дясна стена']]},
   {key:'eaves',label:'Странични стрехи',opts:[[0,'Без стрехи'],[1,'Стрехи 1 м']]},
-  {key:'door',label:'Положение на вратата',opts:[['front','На челната фасада'],['side','Отстрани, на север']]},
-  {key:'windows',label:'Около вратата',opts:[[false,'Без прозорци'],[true,'С прозорци']]},
-  {key:'sidewin',label:'Високи прозорци',opts:[[false,'Без прозорци'],[true,'С прозорци']]},
   {key:'plinth',label:'Долна част',opts:[[true,'Каменен цокъл 1 м'],[false,'Ламперия до земята']]},
-  {key:'roof',label:'Цвят на покрива',opts:[['black','Черен','#26292c'],['orange','Оранжево-кафяв','#a95a28'],['tile','Като керемиди','#9c4630']]}
+  {key:'roof',label:'Цвят на покрива',opts:[['black','Черен','#26292c'],['orange','Оранжево-кафяв','#a95a28'],['tile','Като керемиди','#9c4630']]},
+  {key:'dwall',label:'Врата: на коя стена',opts:[['front','Предна (юг)'],['back','Задна (север)'],['left','Лява (запад)'],['right','Дясна (изток)']]},
+  {key:'dpos',label:'Врата: положение',opts:[['left','Ляво'],['center','Среда'],['right','Дясно']]},
+  {key:'winA',label:'Прозорци до вратата',opts:WINSTYLES},
+  {key:'winB',label:'Прозорци на другите стени',opts:WINSTYLES},
+  {key:'gwin',label:'Прозорец във фронтона',show:'gable',opts:[['none','Без'],['tri','Триъгълен'],['pent','Петоъгълен'],['round','Кръгъл']]}
 ];
-var VIEW_SETS={
-  front:[
-    {name:'Отпред вляво',dir:[-0.66,0.26,0.70],R:12.7},
-    {name:'Челен изглед',dir:[0,0.17,1],R:13.1},
-    {name:'Птичи поглед',dir:[0.62,0.74,-0.55],R:13.6}],
-  side:[
-    {name:'От запад',dir:[-1,0.24,0.38],R:12.2},
-    {name:'От изток',dir:[1,0.24,0.38],R:12.2},
-    {name:'Птичи поглед от север',dir:[0.1,0.8,-0.62],R:13.6}]
-};
-var VIEWS=VIEW_SETS.front.slice();
+var SLIDERS=[
+  {title:'Размери на склада',dims:true,items:[
+    {key:'ridge',label:'Височина на билото',min:3.6,max:14,step:0.1,f:function(v){return fmt(v.toFixed(1))+' м'}},
+    {key:'slope',label:'Наклон на покрива',min:10,max:50,step:1,f:function(v){return v+'% ('+fmt((Math.atan(v/100)*180/Math.PI).toFixed(1))+'°)'}}]},
+  {title:'Врата',items:[
+    {key:'dw',label:'Ширина на вратата',min:1,max:5,step:0.1,f:function(v){return fmt(v.toFixed(1))+' м'}},
+    {key:'dh',label:'Височина на вратата',min:2,max:5,step:0.1,f:function(v){return fmt(v.toFixed(1))+' м'}}]},
+  {title:'Прозорци',items:[
+    {key:'ww',label:'Ширина на прозорец',min:0.5,max:3,step:0.1,f:function(v){return fmt(v.toFixed(1))+' м'},show:function(){return state.winA!=='none'&&state.winA!=='slit'&&state.winA!=='ribbon'||state.winB!=='none'&&state.winB!=='slit'&&state.winB!=='ribbon'}},
+    {key:'sill',label:'Долен ръб (от земята)',min:0.5,max:3,step:0.1,f:function(v){return fmt(v.toFixed(1))+' м'},show:function(){return state.winA!=='none'&&state.winA!=='band'&&state.winA!=='ribbon'||state.winB!=='none'&&state.winB!=='band'&&state.winB!=='ribbon'}},
+    {key:'wh',label:'Височина / ширина на лентата',min:0.5,max:3,step:0.1,f:function(v){return fmt(v.toFixed(1))+' м'},show:function(){return state.winA==='rect'||state.winA==='trap'||state.winA==='band'||state.winA==='ribbon'||state.winB==='rect'||state.winB==='trap'||state.winB==='band'||state.winB==='ribbon'}},
+    {key:'gw',label:'Размер на фронтонния прозорец',min:0.6,max:4,step:0.1,f:function(v){return fmt(v.toFixed(1))+' м'},show:function(){return state.gwin!=='none'&&state.rtype==='gable'}}]}
+];
+var VIEWS=[{name:'Към вратата, отляво'},{name:'Към вратата'},{name:'Птичи поглед'}];
+try{var hs=decodeURIComponent(location.hash.slice(1));if(hs.charAt(0)==='{')Object.assign(state,JSON.parse(hs))}catch(err){}
+
 var TARGET=new THREE.Vector3(0,2.2,0);
 var fmt=function(n){return String(n).replace('.',',')};
 
@@ -279,6 +292,7 @@ function roofTex(key){
   return roofCache[key];
 }
 
+
 /* ---------- scene helpers ---------- */
 var tracked=[];
 function track(o){tracked.push(o);return o}
@@ -301,35 +315,132 @@ function box(w,h,d,mat,x,y,z){
   m.position.set(x,y,z);return m;
 }
 var frameMat=new THREE.MeshStandardMaterial({color:0x2b3035,roughness:0.6});
-var glassMat=new THREE.MeshPhongMaterial({color:0x27415a,specular:0xaec4d6,shininess:90,transparent:true,opacity:0.9});
+var glassMat=new THREE.MeshPhongMaterial({color:0x27415a,specular:0xaec4d6,shininess:90,transparent:true,opacity:0.9,side:THREE.DoubleSide});
 var doorMat=new THREE.MeshStandardMaterial({map:doorTex,roughness:0.55,metalness:0.1});
 
-function addWindow(g,x0,w,y0,h,zf,mull){
-  var cx=x0+w/2,cy=y0+h/2,b=0.07,d=0.1,i;
-  var glass=new THREE.Mesh(track(new THREE.PlaneGeometry(w,h)),glassMat);
-  glass.position.set(cx,cy,zf+0.02);g.add(glass);
-  g.add(box(w+b,b,d,frameMat,cx,y0,zf+0.05));
-  g.add(box(w+b,b,d,frameMat,cx,y0+h,zf+0.05));
-  g.add(box(b,h,d,frameMat,x0,cy,zf+0.05));
-  g.add(box(b,h,d,frameMat,x0+w,cy,zf+0.05));
-  for(i=1;i<=mull.v;i++)g.add(box(0.045,h,0.08,frameMat,x0+w*i/(mull.v+1),cy,zf+0.05));
-  for(i=1;i<=mull.h;i++)g.add(box(w,0.045,0.08,frameMat,cx,y0+h*i/(mull.h+1),zf+0.05));
+/* a window of any polygon shape in wall coordinates (x along the wall, y up); frame = one strip per edge */
+function polyWin(g,pts,zf,mull){
+  var sh=new THREE.Shape(),i;
+  sh.moveTo(pts[0][0],pts[0][1]);
+  for(i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);
+  sh.closePath();
+  var glass=new THREE.Mesh(track(new THREE.ShapeGeometry(sh)),glassMat);
+  glass.position.z=zf+0.02;g.add(glass);
+  var b=0.07,d=0.1;
+  for(i=0;i<pts.length;i++){
+    var p=pts[i],q=pts[(i+1)%pts.length],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.sqrt(dx*dx+dy*dy);
+    if(len<1e-3)continue;
+    var m=box(len+b*0.7,b,d,frameMat,(p[0]+q[0])/2,(p[1]+q[1])/2,zf+0.05);
+    m.rotation.z=Math.atan2(dy,dx);g.add(m);
+  }
+  (mull||[]).forEach(function(k){g.add(box(0.045,k[2]-k[1],0.08,frameMat,k[0],(k[1]+k[2])/2,zf+0.05))});
 }
 
-function buildHall(W,L,o){
-  var g=new THREE.Group(),t=0.14,Hw=o.wall,tn=Math.tan(o.pitch*Math.PI/180),th=Math.atan(tn);
-  var e=o.eaves,go=e>0?0.4:0.12,zf=L/2,mono=o.type==='mono',dir=o.dir;
-  /* roof underside height above any plan point (x across, z along the door axis) */
-  var span,Hf;
+/* ---------- geometry of the current state ---------- */
+function geom(){
+  var W=state.W,L=state.L,tn=state.slope/100,mono=state.rtype==='mono',dir=mono?state.mdir:state.gdir,span,ext,dx=0,dz=0;
+  if(!mono)span=dir==='x'?L/2:W/2;
+  else{dx=dir==='px'?1:dir==='nx'?-1:0;dz=dir==='pz'?1:dir==='nz'?-1:0;ext=dx?W:L;span=ext}
+  var Hw=state.ridge-span*tn,Hf;
   if(!mono){
-    if(dir==='x'){span=L/2;Hf=function(x,z){return Hw+(L/2-Math.abs(z))*tn}}
-    else{span=W/2;Hf=function(x,z){return Hw+(W/2-Math.abs(x))*tn}}
-  }else{
-    var dx=dir==='px'?1:dir==='nx'?-1:0,dz=dir==='pz'?1:dir==='nz'?-1:0,ext=dx?W:L;
-    span=ext;Hf=function(x,z){return Hw+(ext/2-(x*dx+z*dz))*tn};
+    if(dir==='x')Hf=function(x,z){return Hw+(L/2-Math.abs(z))*tn};
+    else Hf=function(x,z){return Hw+(W/2-Math.abs(x))*tn};
+  }else Hf=function(x,z){return Hw+(ext/2-(x*dx+z*dz))*tn};
+  return{W:W,L:L,tn:tn,mono:mono,dir:dir,span:span,Hw:Hw,Hr:state.ridge,Hf:Hf};
+}
+function wallInfo(G,nm){
+  var W=G.W,L=G.L,zf=L/2,Hf=G.Hf;
+  var t={
+    front:{rot:0,dist:zf,len:W,n:[0,1],r:[1,0],top:function(x){return Hf(x,zf)}},
+    back:{rot:Math.PI,dist:zf,len:W,n:[0,-1],r:[-1,0],top:function(x){return Hf(-x,-zf)}},
+    right:{rot:Math.PI/2,dist:W/2,len:L,n:[1,0],r:[0,-1],top:function(x){return Hf(W/2,-x)}},
+    left:{rot:-Math.PI/2,dist:W/2,len:L,n:[-1,0],r:[0,1],top:function(x){return Hf(-W/2,x)}}
+  };
+  var w=t[nm];
+  w.name=nm;
+  w.gable=!G.mono&&((G.dir==='z'&&(nm==='front'||nm==='back'))||(G.dir==='x'&&(nm==='left'||nm==='right')));
+  return w;
+}
+function doorInfo(G){
+  var w=wallInfo(G,state.dwall),dw=Math.min(state.dw,w.len-1.2),mg=0.6;
+  var xc=state.dpos==='left'?-w.len/2+mg+dw/2:state.dpos==='right'?w.len/2-mg-dw/2:0;
+  var low=Math.min(w.top(xc-dw/2),w.top(xc+dw/2));
+  return{w:w,dw:dw,xc:xc,max:Math.max(1.2,low-0.3)};
+}
+function minRidge(){var G=geom();return Math.max(3.6,Math.ceil((2.4+G.span*G.tn)*10)/10)}
+
+/* window row: one polygon per window; style decides how the top (and bottom) follow the roof line */
+function mkWin(style,x0,w,topf,breaks,c){
+  var x1=x0+w,m=0.3,xs=[x0],i,yb,h,mp;
+  breaks.forEach(function(b){if(b>x0+1e-3&&b<x1-1e-3)xs.push(b)});xs.push(x1);
+  var tops=xs.map(topf),tmin=Math.min.apply(null,tops),pts=[],mull=[],cx=(x0+x1)/2;
+  if(style==='rect'||style==='trap'){
+    yb=Math.max(c.sill,c.minBot);h=Math.min(c.wh,tmin-m-yb);
+    if(h<0.35)return null;
+    pts.push([x0,yb],[x1,yb]);
+    if(style==='rect'){pts.push([x1,yb+h],[x0,yb+h]);if(w>1.6)mull.push([cx,yb,yb+h])}
+    else{
+      mp=tmin-(yb+h);
+      for(i=xs.length-1;i>=0;i--)pts.push([xs[i],tops[i]-mp]);
+      if(w>1.6)mull.push([cx,yb,topf(cx)-mp]);
+    }
+    return{pts:pts,mull:mull};
   }
-  var Hr=Hw+span*tn;
-  /* walls: extruded profiles whose top follows the roof */
+  /* band: top and bottom both parallel to the roof, a fixed distance under it */
+  h=Math.min(c.wh,tmin-m-c.minBot);
+  if(h<0.3)return null;
+  for(i=0;i<xs.length;i++)pts.push([xs[i],tops[i]-m-h]);
+  for(i=xs.length-1;i>=0;i--)pts.push([xs[i],tops[i]-m]);
+  if(c.ms){for(var xm=x0+c.ms;xm<x1-0.3;xm+=c.ms)mull.push([xm,topf(xm)-m-h,topf(xm)-m])}
+  else if(w>1.6)mull.push([cx,topf(cx)-m-h,topf(cx)-m]);
+  return{pts:pts,mull:mull};
+}
+function placeRow(g,wall,segs,style,zf){
+  if(style==='none')return;
+  var topf=wall.top,breaks=wall.gable?[0]:[],minBot=state.plinth?1.1:0.5;
+  segs.forEach(function(sg){
+    var a=sg[0],b=sg[1],ww,gap,st=style,c={sill:state.sill,wh:state.wh,minBot:minBot},n,k,tot,s,r;
+    if(b-a<0.4)return;
+    if(style==='ribbon'){ww=b-a;gap=0;n=1;st='band';c.ms=1.5}
+    else{
+      if(style==='slit'){ww=0.4;gap=0.9;st='trap';c.sill=Math.max(0.6,minBot);c.wh=4.5}
+      else{ww=state.ww;gap=Math.max(0.5,ww*0.6)}
+      n=Math.floor((b-a+gap)/(ww+gap));
+    }
+    if(n<1)return;
+    tot=n*ww+(n-1)*gap;s=a+((b-a)-tot)/2;
+    for(k=0;k<n;k++){
+      r=mkWin(st,s+k*(ww+gap),ww,topf,breaks,c);
+      if(r)polyWin(g,r.pts,zf,r.mull);
+    }
+  });
+}
+/* window in the gable triangle: all sides follow the roof */
+function gableWin(g,wall,G,door,zf){
+  var gs=state.gwin;if(gs==='none'||!wall.gable)return;
+  var top=wall.top,m=0.3,r=state.gw/2,ap=top(0)-m,s=Math.sqrt(1+G.tn*G.tn),Hr=top(0),ymin=state.plinth?1.1:0.5,pts=[],i;
+  if(door&&door.w.name===wall.name&&Math.abs(door.xc)<door.dw/2+r)ymin=Math.max(ymin,Math.min(door.dh,door.max)+0.35);
+  if(gs==='tri'){
+    var yb=top(r)-m;
+    if(yb<ymin){r=(Hr-m-ymin)/G.tn;yb=ymin}
+    if(r<0.2||ap-yb<0.2)return;
+    pts=[[-r,yb],[r,yb],[0,ap]];
+  }else if(gs==='pent'){
+    var ph=Math.max(0.6,state.gw*0.6),yb2=Math.max(ymin,top(r)-m-ph);
+    if(top(r)-m-yb2<0.25)return;
+    pts=[[-r,yb2],[r,yb2],[r,top(r)-m],[0,ap],[-r,top(-r)-m]];
+  }else{
+    var rmax=(Hr-m*s-ymin)/(s+1);
+    r=Math.min(r,rmax);if(r<0.25)return;
+    var cy=Hr-(r+m)*s;
+    for(i=0;i<28;i++){var a=i/28*Math.PI*2;pts.push([r*Math.cos(a),cy+r*Math.sin(a)])}
+  }
+  polyWin(g,pts,zf,[]);
+}
+
+function buildHall(G){
+  var g=new THREE.Group(),t=0.14,W=G.W,L=G.L,tn=G.tn,th=Math.atan(tn),Hw=G.Hw,Hf=G.Hf,Hr=G.Hr;
+  var e=state.eaves,go=e>0?0.4:0.12,zf=L/2,mono=G.mono,dir=G.dir;
   var gm=claddingMat(0.25,1);
   function wallMesh(len,f){
     var sh=new THREE.Shape(),a=-len/2,b=len/2,mid=(f(a)+f(b))/2;
@@ -343,27 +454,12 @@ function buildHall(W,L,o){
   var ls=L-2*t;
   var rw=wallMesh(ls,function(s2){return Hf(W/2,-s2)});rw.rotation.y=Math.PI/2;rw.position.x=W/2-t;g.add(rw);
   var lw=wallMesh(ls,function(s2){return Hf(-W/2,s2)});lw.rotation.y=-Math.PI/2;lw.position.x=-W/2+t;g.add(lw);
-  /* the four walls in their own frames: local +z points out of the wall, local x runs along it */
-  var dw=3.6,F=o.door!=='side',ds=o.dside||1;
-  var WALLS={
-    front:{rot:0,dist:zf,len:W,hmin:Math.min(Hf(-W/2,zf),Hf(W/2,zf))},
-    back:{rot:Math.PI,dist:zf,len:W,hmin:Math.min(Hf(-W/2,-zf),Hf(W/2,-zf))},
-    right:{rot:Math.PI/2,dist:W/2,len:L,hmin:Math.min(Hf(W/2,-L/2),Hf(W/2,L/2))},
-    left:{rot:-Math.PI/2,dist:W/2,len:L,hmin:Math.min(Hf(-W/2,-L/2),Hf(-W/2,L/2))}
-  };
-  var dname=F?'front':(ds>0?'right':'left'),dwl=WALLS[dname];
-  var xc=F?0:ds*(L/2-0.5-dw/2);              /* door centre along its wall; side door sits at the north (-z) end */
-  function wallH(xl){                          /* wall top height at local x of the door wall */
-    if(F)return Hf(xl,zf);
-    return Hf(ds*W/2,ds>0?-xl:xl);
-  }
-  var fLow=1e9,q;
-  for(q=0;q<=4;q++)fLow=Math.min(fLow,wallH(xc-dw/2+dw*q/4));
-  var dh=Math.min(3.2,fLow-0.3);
+  var door=doorInfo(G),dwl=door.w,dw=door.dw,xc=door.xc,dname=dwl.name;
+  var dh=Math.min(state.dh,door.max);door.dh=dh;
   /* stone plinth, interrupted by the door */
-  if(o.plinth){
+  if(state.plinth){
     ['front','back','right','left'].forEach(function(nm){
-      var w=WALLS[nm],gp=new THREE.Group(),isFB=(nm==='front'||nm==='back'),len=isFB?W:L+0.1,D=isFB?t+0.104:t+0.1;
+      var w=wallInfo(G,nm),gp=new THREE.Group(),isFB=(nm==='front'||nm==='back'),len=isFB?W:L+0.1,D=isFB?t+0.104:t+0.1;
       gp.rotation.y=w.rot;g.add(gp);
       var segs=nm===dname?[[-len/2,xc-dw/2],[xc+dw/2,len/2]]:[[-len/2,len/2]];
       segs.forEach(function(sg){
@@ -372,34 +468,23 @@ function buildHall(W,L,o){
       });
     });
   }
-  /* door 3.6 m wide, up to 3.2 m high, with windows beside it */
+  /* door */
   var dg=new THREE.Group();dg.rotation.y=dwl.rot;g.add(dg);
-  var door=new THREE.Mesh(track(new THREE.PlaneGeometry(dw,dh)),doorMat);
-  door.position.set(xc,dh/2,dwl.dist+0.03);dg.add(door);
+  var dmesh=new THREE.Mesh(track(new THREE.PlaneGeometry(dw,dh)),doorMat);
+  dmesh.position.set(xc,dh/2,dwl.dist+0.03);dg.add(dmesh);
   dg.add(box(dw+0.3,0.18,0.12,frameMat,xc,dh+0.09,dwl.dist+0.06));
   dg.add(box(0.15,dh+0.18,0.12,frameMat,xc-(dw/2+0.075),(dh+0.18)/2,dwl.dist+0.06));
   dg.add(box(0.15,dh+0.18,0.12,frameMat,xc+(dw/2+0.075),(dh+0.18)/2,dwl.dist+0.06));
-  if(o.windows){
-    var k,sg2,x0,off,lim;
-    for(k=0;k<8;k++)for(sg2=-1;sg2<=1;sg2+=2){
-      off=dw/2+0.5+k*1.1;
-      x0=sg2>0?xc+off:xc-off-0.8;
-      if(x0<-(dwl.len/2-0.5)||x0+0.8>dwl.len/2-0.5)continue;
-      lim=Math.min(3.2,Math.min(wallH(x0),wallH(x0+0.8))-0.3);
-      var wh0=Math.max(0.5,Math.min(2.0,lim-1.2));
-      addWindow(dg,x0,0.8,1.2,wh0,dwl.dist,{v:0,h:wh0>1.4?2:1});
-    }
-  }
-  /* high windows on the walls without the door */
-  if(o.sidewin){
-    ['front','back','right','left'].forEach(function(nm){
-      if(nm===dname)return;
-      var w=WALLS[nm],n=Math.max(1,Math.floor((w.len-1.5)/2.8)),j,ww=1.4,sp=2.8;
-      var wy=Math.max(1.2,w.hmin-1.5),wh=Math.max(0.5,Math.min(1.0,w.hmin-0.25-wy));
-      var gs=new THREE.Group();gs.rotation.y=w.rot;g.add(gs);
-      for(j=0;j<n;j++)addWindow(gs,(j-(n-1)/2)*sp-ww/2,ww,wy,wh,w.dist,{v:1,h:0});
-    });
-  }
+  /* windows: beside the door they fill whatever room the door leaves; on the other walls they are spread evenly */
+  ['front','back','right','left'].forEach(function(nm){
+    var w=wallInfo(G,nm),gw2=new THREE.Group(),segs;
+    gw2.rotation.y=w.rot;g.add(gw2);
+    if(nm===dname){
+      segs=[[-w.len/2+0.6,xc-dw/2-0.5],[xc+dw/2+0.5,w.len/2-0.6]];
+      placeRow(gw2,w,segs,state.winA,w.dist);
+    }else placeRow(gw2,w,[[-w.len/2+0.7,w.len/2-0.7]],state.winB,w.dist);
+    gableWin(gw2,w,G,door,w.dist);
+  });
   /* roof */
   var tR=0.05,capMat=track(new THREE.MeshStandardMaterial({color:new THREE.Color(ROOFS[state.roof].hex).multiplyScalar(0.85),roughness:0.5,metalness:0.1}));
   function gableRoof(Wd,Ld){
@@ -439,71 +524,91 @@ function buildHall(W,L,o){
   }
   g.add(roof);
   g.traverse(function(m){if(m.isMesh&&m.material!==glassMat){m.castShadow=true;m.receiveShadow=true}});
-  g.userData={Hr:Hr};
+  g.userData={door:door};
   return g;
 }
 
 /* ---------- static environment ---------- */
 var hemi=new THREE.HemisphereLight(0xeaf2ff,0x8b8a78,0.78);scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xfff1dc,1.25);
-sun.position.set(-22,34,38);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-var sc=sun.shadow.camera;sc.left=-34;sc.right=34;sc.top=34;sc.bottom=-34;sc.near=1;sc.far=140;
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+var sc=sun.shadow.camera;sc.near=1;
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
 scene.add(sun);scene.add(sun.target);
 
 var grassT=ct(noiseCanvas('#7a8c62',60,256,21),true);grassT.repeat.set(140,140);
-var ground=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.MeshStandardMaterial({map:grassT,roughness:1}));
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:grassT,roughness:1}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-var concT=ct(noiseCanvas('#b9b7b1',40,256,33),true);concT.repeat.set(9,8);
-var apron=new THREE.Mesh(new THREE.PlaneGeometry(30,26),new THREE.MeshStandardMaterial({map:concT,roughness:0.95}));
-apron.rotation.x=-Math.PI/2;apron.position.set(0,0.01,1);apron.receiveShadow=true;scene.add(apron);
+var concT=ct(noiseCanvas('#b9b7b1',40,256,33),true);
+var apron=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshStandardMaterial({map:concT,roughness:0.95}));
+apron.rotation.x=-Math.PI/2;apron.position.y=0.01;apron.receiveShadow=true;scene.add(apron);
 
-function labelPlane(text,x,z){
-  var c=cv(512,128),g=c.getContext('2d');
-  g.font='600 64px "Space Grotesk","Inter",sans-serif';g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle='rgba(28,33,38,0.55)';g.fillText(text,256,66);
-  var t=new THREE.CanvasTexture(c);t.anisotropy=MAXA;t.encoding=THREE.sRGBEncoding;
-  var m=new THREE.Mesh(new THREE.PlaneGeometry(4.4,1.1),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
-  m.rotation.x=-Math.PI/2;m.position.set(x,0.03,z);return m;
+function labelPlane(w,h,cw,ch){
+  var c=cv(cw,ch),t=new THREE.CanvasTexture(c);t.anisotropy=MAXA;t.encoding=THREE.sRGBEncoding;
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.userData.c=c;m.userData.t=t;return m;
 }
-scene.add(labelPlane('10 × 10 м',-5.5,8.6));
-scene.add(labelPlane('8 × 12 м',6.5,8.6));
-scene.add(labelPlane('↑ север',12.2,-8.6));
+function setLabel(m,text){
+  var c=m.userData.c,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+  g.font='600 '+Math.round(c.height*0.5)+'px "Space Grotesk","Inter",sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='rgba(28,33,38,0.6)';g.fillText(text,c.width/2,c.height/2+2);m.userData.t.needsUpdate=true;
+}
+var sizeLbl=labelPlane(7,1.5,512,110),northLbl=labelPlane(6,1.5,512,128);
+scene.add(sizeLbl);scene.add(northLbl);setLabel(northLbl,'↑ север');
 
-/* a 1.75 m figure for scale */
-(function(){
+/* a 1.75 m figure for scale, stands beside the door */
+var person=(function(){
   var p=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:0x39424c,roughness:0.8}),sk=new THREE.MeshStandardMaterial({color:0xc9a58a,roughness:0.8});
   var legs=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.09,0.85,10),m);legs.position.y=0.425;
   var tor=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.62,0.24),new THREE.MeshStandardMaterial({color:0x8a3b2c,roughness:0.8}));tor.position.y=1.16;
   var hd=new THREE.Mesh(new THREE.SphereGeometry(0.115,14,12),sk);hd.position.y=1.62;
   [legs,tor,hd].forEach(function(x){x.castShadow=true;p.add(x)});
-  p.position.set(1,0,8.0);scene.add(p);
+  scene.add(p);return p;
 })();
 
 /* ---------- build / rebuild ---------- */
 var halls=new THREE.Group();scene.add(halls);
+var needs=true,panels=[],cams=[0,1,2].map(function(){return new THREE.PerspectiveCamera(28,1,0.5,1400)});
+var mainCam=new THREE.PerspectiveCamera(28,1,0.5,1400);
+var controls=new THREE.OrbitControls(mainCam,canvas);
+controls.target.copy(TARGET);controls.enableDamping=true;controls.dampingFactor=0.09;
+controls.maxPolarAngle=Math.PI/2-0.02;controls.minDistance=4;controls.maxDistance=260;controls.enablePan=false;
+controls.addEventListener('change',function(){needs=true});
+var freePreset=0;
+
 function clearHalls(){
   while(halls.children.length)halls.remove(halls.children[0]);
   tracked.forEach(function(o){if(o.dispose)o.dispose()});tracked=[];
 }
-function rebuild(){
+function updateViews(G,door){
+  var n=door.w.n,r=door.w.r,Rb=0.42*Math.sqrt(G.W*G.W+G.L*G.L)+0.4*G.Hr+0.3;
+  function d(a,b,y){return[n[0]*a+r[0]*b,y,n[1]*a+r[1]*b]}
+  VIEWS[0].dir=d(0.70,-0.66,0.26);VIEWS[0].R=Rb;
+  VIEWS[1].dir=d(1,0,0.17);VIEWS[1].R=Rb*1.04;
+  VIEWS[2].dir=d(-0.55,0.62,0.74);VIEWS[2].R=Rb*1.1;
+  TARGET.set(0,G.Hr*0.38,0);
+}
+function rebuild(resetCam){
   clearHalls();
-  var tn=state.slope/100,o={eaves:state.eaves,windows:state.windows,sidewin:state.sidewin,door:state.door,plinth:state.plinth,type:state.rtype,dir:state.rtype==='mono'?state.mdir:state.gdir,wall:state.ridge-spanA()*tn,pitch:Math.atan(tn)*180/Math.PI};
-  var a=buildHall(10,10,Object.assign({},o,{dside:-1}));a.position.set(-5.5,0,1);halls.add(a);
-  var b=buildHall(8,12,Object.assign({},o,{dside:1}));b.position.set(6.5,0,0);halls.add(b);
+  var G=geom(),h=buildHall(G),door=h.userData.door;
+  halls.add(h);
+  /* ground, shadows, labels, scale figure follow the size */
+  var ext=0.5*Math.sqrt(G.W*G.W+G.L*G.L)+G.Hr+8;
+  sc.left=-ext;sc.right=ext;sc.top=ext;sc.bottom=-ext;sc.far=ext*5+60;sc.updateProjectionMatrix();
+  sun.position.set(-0.45*ext*1.6,0.75*ext*1.6,0.85*ext*1.6);sun.target.position.set(0,0,0);
+  apron.scale.set(G.W+22,G.L+18,1);apron.position.set(0,0.01,1);
+  concT.repeat.set((G.W+22)/3.3,(G.L+18)/3.3);
+  sizeLbl.position.set(-G.W/2+2.8,0.03,G.L/2+1.4);setLabel(sizeLbl,fmt(G.W)+' × '+fmt(G.L)+' м');
+  northLbl.position.set(G.W/2+3,0.03,-G.L/2);
+  var w=door.w,off=door.xc+door.dw/2+1.1,dist=w.dist+2.4;
+  person.position.set(w.n[0]*dist+w.r[0]*off,0,w.n[1]*dist+w.r[1]*off);
+  updateViews(G,door);
+  if(state.view==='three'){panels.forEach(function(p,i){if(p.cam&&VIEWS[i])place(p.cam,VIEWS[i],p.w/p.h)})}
+  else if(resetCam)applyPreset(freePreset);
   needs=true;
 }
 
 /* ---------- cameras, layout, rendering ---------- */
-var needs=true,panels=[],cams=[0,1,2].map(function(){return new THREE.PerspectiveCamera(28,1,0.5,900)});
-var mainCam=new THREE.PerspectiveCamera(28,1,0.5,900);
-var controls=new THREE.OrbitControls(mainCam,canvas);
-controls.target.copy(TARGET);controls.enableDamping=true;controls.dampingFactor=0.09;
-controls.maxPolarAngle=Math.PI/2-0.02;controls.minDistance=8;controls.maxDistance=150;controls.enablePan=false;
-controls.addEventListener('change',function(){needs=true});
-var freePreset=0;
-
 function place(cam,v,aspect){
   var vh=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(vh)*aspect),half=Math.min(vh,hh);
   var d=v.R/Math.sin(half),dir=new THREE.Vector3(v.dir[0],v.dir[1],v.dir[2]).normalize();
@@ -524,7 +629,7 @@ function layout(){
     for(i=0;i<3;i++){
       var p=stacked?{x:0,y:i*h/3,w:w,h:h/3}:{x:i*w/3,y:0,w:w/3,h:h};
       p.cam=cams[i];panels.push(p);
-      place(cams[i],VIEWS[i],p.w/p.h);
+      if(VIEWS[i].dir)place(cams[i],VIEWS[i],p.w/p.h);
       overlay.appendChild(tagDiv(VIEWS[i].name,p.x,p.y));
       if(i>0)overlay.appendChild(stacked?sepDiv(0,p.y-0.5,w,1):sepDiv(p.x-0.5,0,1,h));
     }
@@ -559,6 +664,12 @@ function tick(){
 }
 
 /* ---------- controls UI ---------- */
+var SL={},pend=false,pendReset=false;
+function schedule(reset){
+  pendReset=pendReset||!!reset;
+  if(pend)return;pend=true;
+  requestAnimationFrame(function(){pend=false;var r=pendReset;pendReset=false;rebuild(r)});
+}
 function buildUI(){
   GROUPS.forEach(function(gr){
     var box=document.createElement('div');box.className='grp';
@@ -571,7 +682,8 @@ function buildUI(){
       b.addEventListener('click',function(){
         state[gr.key]=op[0];
         sync();
-        if(gr.key==='view'){layout();if(op[0]==='free')applyPreset(freePreset)}else{if(gr.key==='door'){layout();if(state.view==='free')applyPreset(freePreset)}rebuild()}
+        if(gr.key==='view'){layout();if(op[0]==='free')applyPreset(freePreset);else rebuild(false)}
+        else rebuild(gr.key==='dwall'||gr.key==='dpos');
       });
       b._v=op[0];seg.appendChild(b);
     });
@@ -585,28 +697,37 @@ function buildUI(){
       box.appendChild(pr);
     }
   });
-  var sb=document.createElement('div');sb.className='grp';
-  sb.innerHTML='<span class="lbl">Размери на сградите</span><div class="sliders">'
-    +'<label class="sl"><span id="l-ridge">Височина на билото 10×10</span><output id="o-ridge"></output><input type="range" id="r-ridge" min="3.6" max="9" step="0.1"></label>'
-    +'<label class="sl"><span>Наклон на покрива</span><output id="o-pitch"></output><input type="range" id="r-pitch" min="10" max="50" step="1"></label></div>';
-  controlsEl.appendChild(sb);
-  var pend=false;
-  function onSlide(){
-    state.ridge=parseFloat($('#r-ridge').value);state.slope=parseFloat($('#r-pitch').value);sync();
-    if(!pend){pend=true;requestAnimationFrame(function(){pend=false;rebuild()})}
-  }
-  $('#r-ridge').addEventListener('input',onSlide);$('#r-pitch').addEventListener('input',onSlide);
+  SLIDERS.forEach(function(sg){
+    var box=document.createElement('div');box.className='grp';
+    var html='<span class="lbl">'+sg.title+'</span>';
+    if(sg.dims)html+='<div class="dims"><label>Ширина (м)<input type="number" id="n-W" min="3" max="40" step="0.1" inputmode="decimal"></label><label>Дължина (м)<input type="number" id="n-L" min="3" max="40" step="0.1" inputmode="decimal"></label></div>';
+    html+='<div class="sliders">';
+    sg.items.forEach(function(it){
+      html+='<label class="sl" id="sl-'+it.key+'"><span>'+it.label+'</span><output></output><input type="range" min="'+it.min+'" max="'+it.max+'" step="'+it.step+'"></label>';
+    });
+    box.innerHTML=html+'</div>';controlsEl.appendChild(box);
+    sg.items.forEach(function(it){
+      var row=box.querySelector('#sl-'+it.key),inp=row.querySelector('input');
+      SL[it.key]={row:row,inp:inp,out:row.querySelector('output'),def:it};
+      inp.addEventListener('input',function(){state[it.key]=parseFloat(inp.value);sync();schedule(false)});
+    });
+    if(sg.dims){
+      ['W','L'].forEach(function(k){
+        var n=box.querySelector('#n-'+k);
+        n.addEventListener('input',function(){
+          var v=parseFloat(String(n.value).replace(',','.'));
+          if(isFinite(v)&&v>=3&&v<=40){state[k]=Math.round(v*10)/10;sync(true);schedule(true)}
+        });
+        n.addEventListener('change',function(){
+          var v=parseFloat(String(n.value).replace(',','.'));
+          if(!isFinite(v))v=state[k];
+          state[k]=Math.round(Math.max(3,Math.min(40,v))*10)/10;n.value=state[k];sync();schedule(true);
+        });
+      });
+    }
+  });
 }
-function spanA(){return state.rtype==='mono'?10:5}
-function topB(Hw,tn){
-  if(state.rtype==='mono')return Hw+((state.mdir==='px'||state.mdir==='nx')?8:12)*tn;
-  return Hw+(state.gdir==='x'?6:4)*tn;
-}
-function doorH(){var tn=state.slope/100,Hw=state.ridge-spanA()*tn,fl=Hw+((state.rtype==='mono'&&state.mdir==='nz')?10*tn:0);return Math.min(3.2,fl-0.3)}
-function minRidge(){return Math.max(3.6,Math.ceil((2.2+spanA()*state.slope/100)*10)/10)}
-function sync(){
-  VIEWS.splice(0,3,VIEW_SETS[state.door==='side'?'side':'front'][0],VIEW_SETS[state.door==='side'?'side':'front'][1],VIEW_SETS[state.door==='side'?'side':'front'][2]);
-  Array.prototype.forEach.call(document.querySelectorAll('#presets button'),function(b,i){b.textContent=VIEWS[i].name});
+function sync(keepInputs){
   Array.prototype.forEach.call(controlsEl.querySelectorAll('.grp'),function(box){
     if(!box._key)return;
     if(box._show)box.hidden=box._show!==state.rtype;
@@ -614,24 +735,36 @@ function sync(){
   });
   var p=$('#presets');if(p)p.hidden=state.view!=='free';
   var mn=minRidge();if(state.ridge<mn)state.ridge=mn;
-  var rr=$('#r-ridge'),rp=$('#r-pitch');
-  if(rr){
-    rr.min=mn;rr.value=state.ridge;rp.value=state.slope;
-    $('#o-ridge').textContent=fmt(state.ridge.toFixed(1))+' м';
-    $('#o-pitch').textContent=state.slope+'% ('+fmt((Math.atan(state.slope/100)*180/Math.PI).toFixed(1))+'°)';
-  }
-  var lr=$('#l-ridge');if(lr)lr.textContent=state.rtype==='mono'?'Най-висока точка 10×10':'Височина на билото 10×10';
-  var tn=state.slope/100,Hw=state.ridge-spanA()*tn,ridgeB=topB(Hw,tn);
-  $('#note').innerHTML='<b>Приети размери:</b> стените са '+fmt(Hw.toFixed(2))+' м, '+(state.rtype==='mono'?'най-високата точка е ':'билото е ')+fmt(state.ridge.toFixed(2))+' м при 10×10 и '+fmt(ridgeB.toFixed(2))+' м при 8×12, наклонът е '+state.slope+'%. '
-    +''+(state.door==='side'?'Вратите са на външните дълги стени (на запад при 10×10, на изток при 8×12), изнесени към северния край; север е към задната страна на сцената':'Вратата е по средата на челната фасада')+' (ширина 3,60 м, височина '+fmt(doorH().toFixed(2))+' м'+(doorH()<3.2?', смалена, защото стената е ниска':'')+'). Ламперията е хоризонтална, цвят орех.'+(state.sidewin?' Страничните и задните прозорци са 1,4×1,0 м, поставени високо под стрехата.':'')+' Стрехите са по ръбовете, към които се спуска покривът; без стрехи покривът излиза с около 12 см.';
+  var G=geom(),di=doorInfo(G);
+  SL.ridge.inp.min=mn;
+  SL.dw.inp.max=Math.max(1,Math.min(5,Math.floor((di.w.len-1.2)*10)/10));
+  if(state.dw>parseFloat(SL.dw.inp.max))state.dw=parseFloat(SL.dw.inp.max);
+  di=doorInfo(G);
+  var dmax=Math.floor(di.max*10)/10;
+  SL.dh.inp.max=dmax;SL.dh.inp.min=Math.min(2,dmax);
+  if(state.dh>dmax)state.dh=dmax;
+  if(state.dh<parseFloat(SL.dh.inp.min))state.dh=parseFloat(SL.dh.inp.min);
+  Object.keys(SL).forEach(function(k){
+    var s=SL[k];
+    s.inp.value=state[k];
+    s.out.textContent=s.def.f(parseFloat(state[k]));
+    s.row.hidden=s.def.show?!s.def.show():false;
+  });
+  if(!keepInputs){$('#n-W').value=state.W;$('#n-L').value=state.L}
+  var Hw=G.Hw,ridgeB=state.ridge,dh=Math.min(state.dh,di.max);
+  var wn={front:'предната (южната)',back:'задната (северната)',left:'лявата (западната)',right:'дясната (източната)'}[state.dwall];
+  var pn={left:'вляво',center:'по средата',right:'вдясно'}[state.dpos];
+  $('#note').innerHTML='<b>Склад '+fmt(state.W)+' × '+fmt(state.L)+' м:</b> стените са '+fmt(Hw.toFixed(2))+' м ('+(G.mono?'при ниската страна':'при стрехата')+'), '+(G.mono?'най-високата точка е ':'билото е ')+fmt(ridgeB.toFixed(2))+' м, наклонът е '+state.slope+'%. '
+    +'Вратата ('+fmt(di.dw.toFixed(1))+' × '+fmt(dh.toFixed(1))+' м) е на '+wn+' стена, '+pn+'.'+(dh<state.dh-0.01?' Височината ѝ е ограничена от ниската стена.':'')
+    +' Прозорците до вратата се нареждат в оставащото място от двете ѝ страни. „Трапец по ската“ има горен ръб под ъгъла на покрива (на стените със стреха е правоъгълник), „Лента под ската“ следва покрива и отгоре, и отдолу.'
+    +' Стрехите са по ръбовете, към които се спуска покривът; без стрехи покривът излиза с около 12 см.';
 }
 
 /* ---------- boot ---------- */
 buildUI();
-/*TESTHOOK*/
 sync();
 layout();
-rebuild();
+rebuild(false);
 if(state.view==='free')applyPreset(freePreset);
 tick();
 if(window.ResizeObserver){new ResizeObserver(function(){layout();if(state.view==='free')needs=true}).observe(stage)}
