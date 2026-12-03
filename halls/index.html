@@ -84,7 +84,11 @@ var $=function(s){return document.querySelector(s)};
 var stage=$('#stage'), canvas=$('#gl'), overlay=$('#overlay'), controlsEl=$('#controls');
 
 /* ---------- state & option definitions ---------- */
-var CLADS={walnut:{n:'Орех',c:[82,56,41]},oak:{n:'Светъл дъб',c:[168,126,82]},wenge:{n:'Тъмен венге',c:[46,32,27]},graphite:{n:'Графит',c:[68,72,76]},cream:{n:'Кремав',c:[206,199,184]},green:{n:'Тъмнозелен',c:[58,78,64]}};
+var CLADS={walnut:{n:'Орех',c:[82,56,41]},oak:{n:'Светъл дъб',c:[168,126,82]},wenge:{n:'Тъмен венге',c:[46,32,27]},
+  olive:{n:'Тъмна маслина',c:[91,97,82],p:1},louis:{n:'Луисбург зелено',c:[143,154,133],p:1},forest:{n:'Горско зелено',c:[48,66,54],p:1},teal:{n:'Петролно',c:[62,100,104],p:1},
+  slate:{n:'Сиво-синьо',c:[88,104,122],p:1},mist:{n:'Мъгливо синьо',c:[128,150,168],p:1},navy:{n:'Нощно синьо',c:[40,54,76],p:1},
+  greige:{n:'Топло сиво',c:[160,152,140],p:1},sand:{n:'Пясъчен',c:[196,178,150],p:1},terra:{n:'Теракота',c:[152,84,62],p:1},mustard:{n:'Горчица',c:[176,138,60],p:1},burgundy:{n:'Бордо',c:[96,44,48],p:1},
+  graphite:{n:'Графит',c:[68,72,76],p:1},anthracite:{n:'Антрацит',c:[38,40,43],p:1},cream:{n:'Кремав',c:[206,199,184],p:1},white:{n:'Бял',c:[226,224,218],p:1}};
 var state={view:'three',clad:'walnut',W:10,L:10,eaves:0,ridge:5.8,slope:27,rtype:'gable',gdir:'z',mdir:'pz',plinth:true,roof:'black',
   dwall:'front',dpos:'center',dw:3.6,dh:3.2,winA:'trap',winB:'trap',gwin:'none',ww:1.2,sill:1.3,wh:1.5,gw:1.6};
 var WINSTYLES=[['none','Без'],['rect','Правоъгълни'],['trap','Трапец по ската'],['band','Лента под ската'],['slit','Тесни, високи'],['ribbon','Непрекъсната лента']];
@@ -154,19 +158,19 @@ function ct(c,srgb){
 }
 
 /* walnut tongue-and-groove boards laid horizontally: texture is 4 m along the board, 1 m across (8 boards) */
-function woodCanvas(B){
+function woodCanvas(B,paint){
   var c=cv(2048,512),g=c.getContext('2d'),r=rnd(11),i,k,q,x,dk=B.map(function(v){return v*0.33|0}).join(','),lt=B.map(function(v){return Math.min(255,v*2.1)|0}).join(',');
   for(i=0;i<8;i++){
     var y=i*64,f=0.8+r()*0.4;
     g.fillStyle='rgb('+(B[0]*f|0)+','+(B[1]*f|0)+','+(B[2]*f|0)+')';g.fillRect(0,y,2048,64);
     for(k=0;k<80;k++){
-      var gy=y+3+r()*58,a=0.05+r()*0.1;
+      var gy=y+3+r()*58,a=(0.05+r()*0.1)*(paint?0.3:1);
       g.strokeStyle=r()<0.55?'rgba('+dk+','+a+')':'rgba('+lt+','+(a*0.8)+')';
       g.lineWidth=0.5+r()*1.8;g.beginPath();g.moveTo(0,gy);
       for(x=0;x<2048;){x+=30+r()*90;g.lineTo(Math.min(x,2048),gy+(r()-0.5)*3)}
       g.stroke();
     }
-    if(r()<0.6){
+    if(!paint&&r()<0.6){
       var kx=100+r()*1800,ky=y+18+r()*28;g.strokeStyle='rgba(25,12,6,0.35)';g.lineWidth=1.2;
       for(q=1;q<5;q++){g.beginPath();g.ellipse(kx,ky,9*q,3*q,0,0,6.283);g.stroke()}
     }
@@ -286,7 +290,7 @@ function noiseCanvas(base,amp,size,seed){
 }
 
 var woodCache={};
-function woodTexFor(k){if(!woodCache[k])woodCache[k]=ct(woodCanvas(CLADS[k].c),true);return woodCache[k]}
+function woodTexFor(k){if(!woodCache[k])woodCache[k]=ct(woodCanvas(CLADS[k].c,CLADS[k].p),true);return woodCache[k]}
 var stoneTex=ct(stoneCanvas(),true);
 var doorTex=ct(doorCanvas(),true);
 var ROOFS={
