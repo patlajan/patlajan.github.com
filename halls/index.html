@@ -380,7 +380,7 @@ function mkWin(style,x0,w,topf,breaks,c){
     pts.push([x0,yb],[x1,yb]);
     if(style==='rect'){pts.push([x1,yb+h],[x0,yb+h]);if(w>1.6)mull.push([cx,yb,yb+h])}
     else{
-      mp=tmin-(yb+h);
+      mp=c.mp!==undefined?c.mp:tmin-(yb+h);
       for(i=xs.length-1;i>=0;i--)pts.push([xs[i],tops[i]-mp]);
       if(w>1.6)mull.push([cx,yb,topf(cx)-mp]);
     }
@@ -397,9 +397,9 @@ function mkWin(style,x0,w,topf,breaks,c){
 }
 function placeRow(g,wall,segs,style,zf){
   if(style==='none')return;
-  var topf=wall.top,breaks=wall.gable?[0]:[],minBot=state.plinth?1.1:0.5;
+  var topf=wall.top,breaks=wall.gable?[0]:[],minBot=state.plinth?1.1:0.5,m=0.3,list=[];
   segs.forEach(function(sg){
-    var a=sg[0],b=sg[1],ww,gap,st=style,c={sill:state.sill,wh:state.wh,minBot:minBot},n,k,tot,s,r;
+    var a=sg[0],b=sg[1],ww,gap,st=style,c={sill:state.sill,wh:state.wh,minBot:minBot},n,k,tot,s;
     if(b-a<0.4)return;
     if(style==='ribbon'){ww=b-a;gap=0;n=1;st='band';c.ms=1.5}
     else{
@@ -409,10 +409,20 @@ function placeRow(g,wall,segs,style,zf){
     }
     if(n<1)return;
     tot=n*ww+(n-1)*gap;s=a+((b-a)-tot)/2;
-    for(k=0;k<n;k++){
-      r=mkWin(st,s+k*(ww+gap),ww,topf,breaks,c);
-      if(r)polyWin(g,r.pts,zf,r.mull);
-    }
+    for(k=0;k<n;k++)list.push({st:st,x:s+k*(ww+gap),w:ww,c:c});
+  });
+  /* trapezoids: one common top line (parallel to the roof) for every window of the wall, so the middle ones come out taller */
+  function tmn(it){return Math.min(topf(it.x),topf(it.x+it.w))}
+  var tr=list.filter(function(it){return it.st==='trap'});
+  while(tr.length){
+    var c0=tr[0].c,yb=Math.max(c0.sill,c0.minBot),tmin=Math.min.apply(null,tr.map(tmn)),h=Math.min(c0.wh,tmin-m-yb);
+    if(h>=0.35){var mp=tmin-(yb+h);tr.forEach(function(it){it.c.mp=mp});break}
+    var lo=tr.reduce(function(a2,it){return tmn(it)<tmn(a2)?it:a2});
+    list.splice(list.indexOf(lo),1);tr.splice(tr.indexOf(lo),1);
+  }
+  list.forEach(function(it){
+    var r=mkWin(it.st,it.x,it.w,topf,breaks,it.c);
+    if(r)polyWin(g,r.pts,zf,r.mull);
   });
 }
 /* window in the gable triangle: all sides follow the roof */
