@@ -84,7 +84,8 @@ var $=function(s){return document.querySelector(s)};
 var stage=$('#stage'), canvas=$('#gl'), overlay=$('#overlay'), controlsEl=$('#controls');
 
 /* ---------- state & option definitions ---------- */
-var state={view:'three',W:10,L:10,eaves:0,ridge:5.8,slope:27,rtype:'gable',gdir:'z',mdir:'pz',plinth:true,roof:'black',
+var CLADS={walnut:{n:'Орех',c:[82,56,41]},oak:{n:'Светъл дъб',c:[168,126,82]},wenge:{n:'Тъмен венге',c:[46,32,27]},graphite:{n:'Графит',c:[68,72,76]},cream:{n:'Кремав',c:[206,199,184]},green:{n:'Тъмнозелен',c:[58,78,64]}};
+var state={view:'three',clad:'walnut',W:10,L:10,eaves:0,ridge:5.8,slope:27,rtype:'gable',gdir:'z',mdir:'pz',plinth:true,roof:'black',
   dwall:'front',dpos:'center',dw:3.6,dh:3.2,winA:'trap',winB:'trap',gwin:'none',ww:1.2,sill:1.3,wh:1.5,gw:1.6};
 var WINSTYLES=[['none','Без'],['rect','Правоъгълни'],['trap','Трапец по ската'],['band','Лента под ската'],['slit','Тесни, високи'],['ribbon','Непрекъсната лента']];
 var GROUPS=[
@@ -93,7 +94,8 @@ var GROUPS=[
   {key:'gdir',label:'Посока на билото',show:'gable',opts:[['z','По дължината (оста Д)'],['x','По ширината (оста Ш)']]},
   {key:'mdir',label:'Скатът се спуска към',show:'mono',opts:[['pz','Предната стена'],['nz','Задната стена'],['nx','Лява стена'],['px','Дясна стена']]},
   {key:'eaves',label:'Странични стрехи',opts:[[0,'Без стрехи'],[1,'Стрехи 1 м']]},
-  {key:'plinth',label:'Долна част',opts:[[true,'Каменен цокъл 1 м'],[false,'Ламперия до земята']]},
+  {key:'plinth',label:'Долна част',opts:[[true,'Цокъл травертин 1 м'],[false,'Ламперия до земята']]},
+  {key:'clad',label:'Цвят на ламперията',opts:Object.keys(CLADS).map(function(k){var cc=CLADS[k].c;return[k,CLADS[k].n,'rgb('+cc.join(',')+')']})},
   {key:'roof',label:'Цвят на покрива',opts:[['black','Черен','#26292c'],['orange','Оранжево-кафяв','#a95a28'],['tile','Като керемиди','#9c4630']]},
   {key:'dwall',label:'Врата: на коя стена',opts:[['front','Предна (юг)'],['back','Задна (север)'],['left','Лява (запад)'],['right','Дясна (изток)']]},
   {key:'dpos',label:'Врата: положение',opts:[['left','Ляво'],['center','Среда'],['right','Дясно']]},
@@ -152,14 +154,14 @@ function ct(c,srgb){
 }
 
 /* walnut tongue-and-groove boards laid horizontally: texture is 4 m along the board, 1 m across (8 boards) */
-function woodCanvas(){
-  var c=cv(2048,512),g=c.getContext('2d'),r=rnd(11),i,k,q,x;
+function woodCanvas(B){
+  var c=cv(2048,512),g=c.getContext('2d'),r=rnd(11),i,k,q,x,dk=B.map(function(v){return v*0.33|0}).join(','),lt=B.map(function(v){return Math.min(255,v*2.1)|0}).join(',');
   for(i=0;i<8;i++){
     var y=i*64,f=0.8+r()*0.4;
-    g.fillStyle='rgb('+(82*f|0)+','+(56*f|0)+','+(41*f|0)+')';g.fillRect(0,y,2048,64);
+    g.fillStyle='rgb('+(B[0]*f|0)+','+(B[1]*f|0)+','+(B[2]*f|0)+')';g.fillRect(0,y,2048,64);
     for(k=0;k<80;k++){
       var gy=y+3+r()*58,a=0.05+r()*0.1;
-      g.strokeStyle=r()<0.55?'rgba(28,15,8,'+a+')':'rgba(170,118,76,'+(a*0.8)+')';
+      g.strokeStyle=r()<0.55?'rgba('+dk+','+a+')':'rgba('+lt+','+(a*0.8)+')';
       g.lineWidth=0.5+r()*1.8;g.beginPath();g.moveTo(0,gy);
       for(x=0;x<2048;){x+=30+r()*90;g.lineTo(Math.min(x,2048),gy+(r()-0.5)*3)}
       g.stroke();
@@ -174,30 +176,38 @@ function woodCanvas(){
   return c;
 }
 
-/* large rectangular ashlar blocks in three courses, texture is 8 m wide and 1 m tall */
+/* travertine cladding: large horizontal slabs in three courses, cream with pits and veining; texture is 8 m wide and 1 m tall */
 function stoneCanvas(){
   var c=cv(2048,256),g=c.getContext('2d'),r=rnd(5);
-  g.fillStyle='#5f5c57';g.fillRect(0,0,2048,256);
-  var pal=['#8e8a82','#7c7a74','#9b968b','#716f6b','#a6a091','#86827a','#938d80'];
+  g.fillStyle='#6a604f';g.fillRect(0,0,2048,256);
+  var pal=['#dccaa6','#d3bf99','#e0d0ae','#cdb98f','#d8c5a0','#e4d6b8'];
   var rows=[0,85,171,256];
-  function block(px,y,w,h,col){
-    var m=3,x=px+m/2,yy=y+m/2,ww=w-m,hh=h-m,gr=g.createLinearGradient(0,yy,0,yy+hh);
-    gr.addColorStop(0,shade2(col,1.12));gr.addColorStop(1,shade2(col,0.88));
-    g.fillStyle=gr;g.fillRect(x,yy,ww,hh);
-    for(var s=0;s<70;s++){
-      g.fillStyle='rgba('+(r()<0.5?'0,0,0':'255,255,255')+','+(0.04+r()*0.08)+')';
-      g.fillRect(x+r()*ww,yy+r()*hh,1+r()*3,1+r()*2);
+  function slab(px,y,w,h,col){
+    var m=3,x=px+m/2,yy=y+m/2,ww=w-m,hh=h-m,s,xx;
+    g.save();g.beginPath();g.rect(x,yy,ww,hh);g.clip();
+    g.fillStyle=col;g.fillRect(x,yy,ww,hh);
+    for(s=0;s<14;s++){
+      var vy=yy+r()*hh,a=0.05+r()*0.1;
+      g.strokeStyle=r()<0.5?'rgba(150,120,80,'+a+')':'rgba(255,248,230,'+(a*1.2)+')';
+      g.lineWidth=1+r()*4;g.beginPath();g.moveTo(x,vy);
+      for(xx=x;xx<x+ww;){xx+=20+r()*50;g.lineTo(Math.min(xx,x+ww),vy+(r()-0.5)*5)}
+      g.stroke();
     }
-    g.fillStyle='rgba(255,255,255,0.14)';g.fillRect(x,yy,ww,2);
-    g.fillStyle='rgba(0,0,0,0.2)';g.fillRect(x,yy+hh-3,ww,3);
+    for(s=0;s<50;s++){
+      var qx=x+r()*ww,qy=yy+r()*hh,rx=1+r()*4.5,ry=0.8+r()*1.6;
+      g.fillStyle='rgba(95,72,44,'+(0.35+r()*0.4)+')';g.beginPath();g.ellipse(qx,qy,rx,ry,(r()-0.5)*0.3,0,6.283);g.fill();
+      g.fillStyle='rgba(255,245,220,0.35)';g.fillRect(qx-rx*0.6,qy+ry*0.8,rx*1.2,0.8);
+    }
+    g.fillStyle='rgba(255,255,255,0.12)';g.fillRect(x,yy,ww,2);
+    g.restore();
   }
   for(var ri=0;ri<3;ri++){
     var y0=rows[ri],h=rows[ri+1]-y0,lens=[],sum=0;
-    while(sum<2048){var l=150+r()*130;if(2048-sum-l<150)l=2048-sum;lens.push(l);sum+=l}
+    while(sum<2048){var l=150+r()*110;if(2048-sum-l<150)l=2048-sum;lens.push(l);sum+=l}
     var x=0,shift=r()*400;
     for(var li=0;li<lens.length;li++){
       var col=pal[r()*pal.length|0],p=(x+shift)%2048;
-      block(p,y0,lens[li],h,col);block(p-2048,y0,lens[li],h,col);
+      slab(p,y0,lens[li],h,col);slab(p-2048,y0,lens[li],h,col);
       x+=lens[li];
     }
   }
@@ -275,7 +285,8 @@ function noiseCanvas(base,amp,size,seed){
   return c;
 }
 
-var woodTex=ct(woodCanvas(),true);
+var woodCache={};
+function woodTexFor(k){if(!woodCache[k])woodCache[k]=ct(woodCanvas(CLADS[k].c),true);return woodCache[k]}
 var stoneTex=ct(stoneCanvas(),true);
 var doorTex=ct(doorCanvas(),true);
 var ROOFS={
@@ -298,7 +309,7 @@ var tracked=[];
 function track(o){tracked.push(o);return o}
 function repeatTex(base,rx,ry){var t=base.clone();t.repeat.set(rx,ry);t.needsUpdate=true;return track(t)}
 function claddingMat(rx,ry){
-  var t=repeatTex(woodTex,rx,ry);
+  var t=repeatTex(woodTexFor(state.clad),rx,ry);
   return track(new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:1.0,roughness:0.78,metalness:0}));
 }
 function stoneMat(rx){
