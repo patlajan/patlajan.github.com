@@ -76,6 +76,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .dims label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 .dims input{font:500 15px var(--font-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
 .sl[hidden]{display:none}
+.hd{font:600 12px var(--font-head);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding:6px 2px 0;border-bottom:1px solid var(--line)}
+.combos{display:grid;grid-template-columns:1fr;gap:6px}
+.combos button{font:500 13px/1.2 var(--font-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:10px;text-align:left}
+.combos button:hover{border-color:var(--accent)}
+.combos button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.dots{display:flex;flex:none}
+.dots i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.25);margin-left:-5px}
+.dots i:first-child{margin-left:0}
 </style>
 
 <div class="wrap">
@@ -112,7 +120,14 @@ var STONES={trav:{n:'Травертин беж',joint:'#6a604f',pal:['#dccaa6','
   sand:{n:'Пясъчник',joint:'#6c5a3e',pal:['#d1ad6f','#c7a263','#d8b77c','#bf9a5c','#cdaa6e']},
   rosso:{n:'Червеникав',joint:'#4d3228',pal:['#b87a5a','#ad6f50','#c2876a','#a56648','#b27554']},
   grey:{n:'Сив камък',joint:'#3c3e40',pal:['#8a8d8f','#7d8083','#95989a','#737679','#878a8d']},
-  slate:{n:'Тъмен шист',joint:'#26282a',pal:['#4a4e52','#42464a','#53575b','#3b3f43','#494d51']}};
+  slate:{n:'Тъмен шист',joint:'#26282a',pal:['#4a4e52','#42464a','#53575b','#3b3f43','#494d51']},
+  gold:{n:'Златист травертин',joint:'#6d5a36',pal:['#dcbb78','#d2af6c','#e3c485','#c9a460','#d6b573']},
+  lgrey:{n:'Светъл гранит',joint:'#6c6e70',pal:['#bfc1c2','#b5b7b8','#c8cacb','#aaacae','#bcbec0']},
+  ash:{n:'Пепелен',joint:'#55524d',pal:['#a8a39a','#9e9990','#b2ada4','#948f86','#a5a097']},
+  mocha:{n:'Мока',joint:'#3d332b',pal:['#8c7b6a','#827160','#968573','#786756','#887765']},
+  gslate:{n:'Зеленикав шист',joint:'#2b322d',pal:['#5d6b5f','#546157','#677568','#4b584f','#5c6a5e']},
+  rose:{n:'Розов',joint:'#5f4a42',pal:['#c9a590','#be9a85','#d3b09b','#b38f7a','#c6a28d']},
+  wine:{n:'Винено червен',joint:'#3a2220',pal:['#8a4a40','#7f4238','#955449','#74392f','#87483e']}};
 var CLADS={walnut:{n:'Орех',c:[82,56,41]},oak:{n:'Светъл дъб',c:[168,126,82]},wenge:{n:'Тъмен венге',c:[46,32,27]},
   olive:{n:'Тъмна маслина',c:[91,97,82],p:1},louis:{n:'Луисбург зелено',c:[143,154,133],p:1},forest:{n:'Горско зелено',c:[48,66,54],p:1},teal:{n:'Петролно',c:[62,100,104],p:1},
   slate:{n:'Сиво-синьо',c:[88,104,122],p:1},mist:{n:'Мъгливо синьо',c:[128,150,168],p:1},navy:{n:'Нощно синьо',c:[40,54,76],p:1},
@@ -750,7 +765,37 @@ function tick(){
 }
 
 /* ---------- controls UI ---------- */
-var SL={},pend=false,pendReset=false;
+var SL={},pend=false,pendReset=false,ELS={},PBTN=[];
+var COMBOS=[
+  {n:'Класика орех',s:{clad:'walnut',roof:'black',stone:'trav',dcol:'ral8017'}},
+  {n:'Скандинавски графит',s:{clad:'graphite',roof:'graphite',stone:'grey',dcol:'ral7016'}},
+  {n:'Модерна черна',s:{clad:'anthracite',roof:'black',stone:'slate',dcol:'ral7021'}},
+  {n:'Горска къща',s:{clad:'olive',roof:'brown',stone:'noce',dcol:'walnut'}},
+  {n:'Шалфей и дъб',s:{clad:'louis',roof:'green',stone:'sand',dcol:'lightoak'}},
+  {n:'Мъгливо синьо',s:{clad:'slate',roof:'graphite',stone:'silver',dcol:'ral9016'}},
+  {n:'Нощно синьо',s:{clad:'navy',roof:'black',stone:'ivory',dcol:'ral9016'}},
+  {n:'Тоскана',s:{clad:'sand',roof:'tilered',stone:'trav',dcol:'goldoak'}},
+  {n:'Теракота',s:{clad:'terra',roof:'graphite',stone:'ash',dcol:'ral7016'}},
+  {n:'Светъл дъб',s:{clad:'oak',roof:'brown',stone:'ivory',dcol:'ral8017'}},
+  {n:'Петролно и мед',s:{clad:'teal',roof:'copper',stone:'lgrey',dcol:'ral7021'}},
+  {n:'Бордо и графит',s:{clad:'burgundy',roof:'black',stone:'ash',dcol:'ral7016'}}
+];
+function head(t){var d=document.createElement('div');d.className='hd';d.textContent=t;return d}
+function presetBox(){
+  var box=document.createElement('div');box.className='grp';
+  box.innerHTML='<span class="lbl">Готови комбинации</span>';
+  var wrap=document.createElement('div');wrap.className='combos';
+  COMBOS.forEach(function(cb){
+    var b=document.createElement('button');b.type='button';
+    var dots=document.createElement('span');dots.className='dots';
+    [CLADS[cb.s.clad].c,STONES[cb.s.stone].pal[0],ROOFS[cb.s.roof].hex,DOORS[cb.s.dcol].c].forEach(function(c){
+      var d=document.createElement('i');d.style.background=typeof c==='string'?c:'rgb('+c.join(',')+')';dots.appendChild(d)});
+    b.appendChild(dots);b.appendChild(document.createTextNode(cb.n));
+    b.addEventListener('click',function(){Object.assign(state,cb.s);sync();rebuild(false)});
+    b._s=cb.s;PBTN.push(b);wrap.appendChild(b);
+  });
+  box.appendChild(wrap);return box;
+}
 function schedule(reset){
   pendReset=pendReset||!!reset;
   if(pend)return;pend=true;
@@ -773,7 +818,7 @@ function buildUI(){
       });
       b._v=op[0];seg.appendChild(b);
     });
-    box.appendChild(seg);box._key=gr.key;box._show=gr.show;controlsEl.appendChild(box);
+    box.appendChild(seg);box._key=gr.key;box._show=gr.show;ELS[gr.key]=box;
     if(gr.key==='view'){
       var pr=document.createElement('div');pr.className='presets';pr.id='presets';pr.hidden=true;
       VIEWS.forEach(function(v,i){
@@ -791,7 +836,7 @@ function buildUI(){
     sg.items.forEach(function(it){
       html+='<label class="sl" id="sl-'+it.key+'"><span>'+it.label+'</span><output></output><input type="range" min="'+it.min+'" max="'+it.max+'" step="'+it.step+'"></label>';
     });
-    box.innerHTML=html+'</div>';controlsEl.appendChild(box);
+    box.innerHTML=html+'</div>';ELS['S:'+sg.title]=box;
     sg.items.forEach(function(it){
       var row=box.querySelector('#sl-'+it.key),inp=row.querySelector('input');
       SL[it.key]={row:row,inp:inp,out:row.querySelector('output'),def:it};
@@ -812,8 +857,15 @@ function buildUI(){
       });
     }
   });
+  [ELS.view,head('Цветове'),ELS.clad,ELS.stone,ELS.roof,ELS.dcol,presetBox(),
+   head('Цокъл'),ELS.plinth,
+   head('Прозорци'),ELS.winA,ELS.winB,ELS.gwin,ELS['S:Прозорци'],
+   head('Врата'),ELS.dwall,ELS.dpos,ELS['S:Врата'],
+   head('Размери и покрив'),ELS['S:Размери на склада'],ELS.rtype,ELS.gdir,ELS.mdir,ELS.eaves
+  ].forEach(function(el){controlsEl.appendChild(el)});
 }
 function sync(keepInputs){
+  PBTN.forEach(function(b){b.setAttribute('aria-pressed',String(Object.keys(b._s).every(function(k){return state[k]===b._s[k]})))});
   Array.prototype.forEach.call(controlsEl.querySelectorAll('.grp'),function(box){
     if(!box._key)return;
     if(box._show)box.hidden=box._show!==state.rtype;
